@@ -972,6 +972,7 @@ ensure_command curl curl || true
 ensure_command git git || true
 ensure_command unzip unzip || true
 ensure_command tar tar || true
+ensure_command find findutils || true
 ensure_build_tools || true
 
 ensure_tool fd "" "$fd_pkg" "$(fd_url)" || true

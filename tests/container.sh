@@ -48,7 +48,11 @@ if [ "$(id -u)" -eq 0 ]; then
     fi
   fi
   # Drop distro skeleton files so the home starts empty.
-  find /home/dotfiles -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+  # A minimal image may not have findutils yet.
+  for entry in /home/dotfiles/.[!.]* /home/dotfiles/..?* /home/dotfiles/*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    rm -rf "$entry"
+  done
   printf 'dotfiles ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/dotfiles
   printf 'Defaults:dotfiles !requiretty\n' >> /etc/sudoers.d/dotfiles
   printf 'Defaults:dotfiles env_keep += "DEBIAN_FRONTEND"\n' >> /etc/sudoers.d/dotfiles
