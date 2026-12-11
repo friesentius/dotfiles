@@ -1,0 +1,220 @@
+# ─────────────────────────────────────────────────────────────
+# History
+# ─────────────────────────────────────────────────────────────
+
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
+
+setopt APPEND_HISTORY
+setopt SHARE_HISTORY
+setopt HIST_IGNORE_DUPS
+setopt HIST_IGNORE_ALL_DUPS
+setopt HIST_FIND_NO_DUPS
+setopt HIST_SAVE_NO_DUPS
+setopt HIST_IGNORE_SPACE
+setopt HIST_REDUCE_BLANKS
+setopt HIST_VERIFY
+
+
+# ─────────────────────────────────────────────────────────────
+# General shell behavior
+# ─────────────────────────────────────────────────────────────
+
+setopt AUTO_CD
+setopt INTERACTIVE_COMMENTS
+setopt CORRECT
+
+export PATH="$HOME/.local/bin:$PATH"
+
+# ─────────────────────────────────────────────────────────────
+# Completion
+# ─────────────────────────────────────────────────────────────
+
+autoload -Uz compinit
+compinit
+
+# Completion menu
+zstyle ':completion:*' menu select
+
+# Case-insensitive completion
+zstyle ':completion:*' matcher-list \
+    'm:{a-zA-Z}={A-Za-z}' \
+    'r:|[._-]=* r:|=*'
+
+# Better completion descriptions
+zstyle ':completion:*:descriptions' format '[%d]'
+
+# Group different completion types
+zstyle ':completion:*' group-name ''
+
+# Use colors in completion menu
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+
+# Complete hidden files without explicitly typing the dot
+_comp_options+=(globdots)
+
+
+# ─────────────────────────────────────────────────────────────
+# Keybindings
+# ─────────────────────────────────────────────────────────────
+
+bindkey -e
+
+# Ctrl+Left / Ctrl+Right
+bindkey '^[[1;5D' backward-word
+bindkey '^[[1;5C' forward-word
+
+# Home / End
+bindkey '^[[H' beginning-of-line
+bindkey '^[[F' end-of-line
+
+# Delete
+bindkey '^[[3~' delete-char
+
+
+# ─────────────────────────────────────────────────────────────
+# History search
+# ─────────────────────────────────────────────────────────────
+
+autoload -Uz up-line-or-beginning-search
+autoload -Uz down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+
+bindkey '^[[A' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search
+
+
+# ─────────────────────────────────────────────────────────────
+# Aliases
+# ─────────────────────────────────────────────────────────────
+
+if command -v eza >/dev/null 2>&1; then
+  alias ls='eza --icons=auto --group-directories-first'
+  alias l='eza --icons=auto --group-directories-first'
+  alias la='eza -a --icons=auto --group-directories-first'
+  alias ll='eza -lh --icons=auto --group-directories-first'
+  alias lla='eza -lah --icons=auto --group-directories-first'
+  alias lt='eza --tree --level=2 --icons=auto --group-directories-first'
+  alias lta='eza --tree --level=2 -a --icons=auto --group-directories-first'
+fi
+
+alias grep='grep --color=auto'
+
+alias ..='cd ..'
+alias ...='cd ../..'
+alias ....='cd ../../..'
+
+
+# ─────────────────────────────────────────────────────────────
+# fzf
+# ─────────────────────────────────────────────────────────────
+
+_dotfiles_source_first() {
+  local candidate
+  for candidate in "$@"; do
+    if [[ -r "$candidate" ]]; then
+      source "${candidate:A}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+_dotfiles_init_fzf() {
+  command -v fzf >/dev/null 2>&1 || return 0
+
+  local fzf_zsh
+  fzf_zsh="$(fzf --zsh 2>/dev/null)" || fzf_zsh=""
+  if [[ -n "$fzf_zsh" ]]; then
+    source <(printf '%s\n' "$fzf_zsh")
+    return 0
+  fi
+
+  # fzf older than 0.48 has no --zsh. Arch, Debian/Ubuntu, then Fedora and openSUSE.
+  _dotfiles_source_first \
+    /usr/share/fzf/key-bindings.zsh \
+    /usr/share/doc/fzf/examples/key-bindings.zsh \
+    /usr/share/fzf/shell/key-bindings.zsh \
+    || true
+
+  _dotfiles_source_first \
+    /usr/share/fzf/completion.zsh \
+    /usr/share/doc/fzf/examples/completion.zsh \
+    /usr/share/fzf/shell/completion.zsh \
+    || true
+}
+
+_dotfiles_init_fzf
+
+# ─────────────────────────────────────────────────────────────
+# Autosuggestions, then syntax highlighting (highlighting must be last)
+# ─────────────────────────────────────────────────────────────
+
+_dotfiles_source_first \
+  /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+  /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
+  "${HOME}/.local/share/zsh/zsh-autosuggestions/zsh-autosuggestions.zsh" \
+  || true
+
+
+
+unfunction _dotfiles_init_fzf
+
+# ─────────────────────────────────────────────────────────────
+# Prompt
+# ─────────────────────────────────────────────────────────────
+
+# Saved by prompt-style. DOTFILES_PROMPT overrides it for this shell only.
+_dotfiles_prompt_style_file="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/prompt-style"
+_dotfiles_prompt_style="oneline"
+if [[ -n "${DOTFILES_PROMPT:-}" ]]; then
+  _dotfiles_prompt_style="$DOTFILES_PROMPT"
+elif [[ -r "$_dotfiles_prompt_style_file" ]]; then
+  _dotfiles_prompt_style="$(< "$_dotfiles_prompt_style_file")"
+  _dotfiles_prompt_style="${_dotfiles_prompt_style//[$'\t\r\n ']}"
+fi
+
+case "$_dotfiles_prompt_style" in
+  oneline|twoline) ;;
+  *) _dotfiles_prompt_style="oneline" ;;
+esac
+
+export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship/${_dotfiles_prompt_style}.toml"
+unset _dotfiles_prompt_style _dotfiles_prompt_style_file
+
+prompt-style() {
+  local style="${1:-}"
+  case "$style" in
+    oneline|twoline) ;;
+    *)
+      printf 'usage: prompt-style oneline|twoline\n' >&2
+      return 1
+      ;;
+  esac
+
+  local dir="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles"
+  mkdir -p "$dir"
+  printf '%s\n' "$style" > "$dir/prompt-style"
+  export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship/${style}.toml"
+}
+
+if command -v zoxide >/dev/null 2>&1; then
+  eval "$(zoxide init zsh)"
+fi
+
+if command -v starship >/dev/null 2>&1; then
+  eval "$(starship init zsh)"
+fi
+
+_dotfiles_local="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/local.zsh"
+[[ ! -r "$_dotfiles_local" ]] || source "$_dotfiles_local"
+unset _dotfiles_local
+
+_dotfiles_source_first \
+  /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+  /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+  "${HOME}/.local/share/zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" \
+  || true
+unfunction _dotfiles_source_first
