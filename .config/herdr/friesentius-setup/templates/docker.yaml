@@ -1,0 +1,19 @@
+workspaces:
+  - name: __NAME__
+    root: __ROOT__
+    focus: true
+    tabs:
+      - label: Containers
+        panes:
+          - id: docker
+            command: lazydocker
+            focus: true
+          - id: logs
+            from: docker
+            split: right
+            ratio: 0.60
+            command: 'if docker compose ps >/dev/null 2>&1; then docker compose logs -f --tail=100; else printf "No accessible Compose project here.\n"; fi'
+          - from: logs
+            split: down
+            ratio: 0.65
+            command: ":"

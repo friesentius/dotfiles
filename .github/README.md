@@ -4,6 +4,7 @@ My personal Linux dotfiles
 
 ## Currently includes
 
+- Herdr
 - Neovim
 - Starship
 - Zsh
@@ -74,3 +75,22 @@ dotfiles add ~/.config/nvim
 dotfiles commit -m "Update neovim config"
 dotfiles push
 ```
+
+## Herdr setup
+
+Install Herdr and start a local session. From a terminal in that session,
+run the setup script. With the bare checkout above, run it from your home
+directory. With a regular clone, run it from the clone root.
+
+```sh
+bash .config/dotfiles/setup.sh --herdr
+```
+
+The flag runs only the Herdr setup. It copies the config into `${XDG_CONFIG_HOME:-$HOME/.config}/herdr`,
+keeps existing files at the destination, installs missing plugins at the
+recorded versions, and reloads Herdr. A bare checkout already puts the
+configuration files in place.
+
+The workspace picker uses Bash, fzf, and Python 3. The Neovim integration
+expects `nvim`. The popup shortcuts use `btop`, `lazydocker`, `lazygit`, and
+`lnav`. Install the tools for the shortcuts you use.
