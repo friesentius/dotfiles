@@ -14,13 +14,13 @@ commit, checks its SHA-256, and installs the minimal profile:
 ```sh
 (
   set -eu
-  bootstrap_revision=f6f50c287668d3e9600c2d7a8ce746407020e814
+  bootstrap_revision=2320603299db18fe37063c277cbbb88d9026390b
   bootstrap_tmp=$(mktemp -d)
   trap 'rm -rf -- "$bootstrap_tmp"' 0
   curl --proto '=https' --tlsv1.2 -fsSL \
     "https://raw.githubusercontent.com/friesentius/dotfiles/$bootstrap_revision/bootstrap.sh" \
     -o "$bootstrap_tmp/bootstrap.sh"
-  printf '%s  %s\n' '18f82f2f4d7b2f7ea09c7cd0088e5cf486cf988f5e88e96f879480ff29c84dc4' \
+  printf '%s  %s\n' '25411cf1e5cbc7f979f686a834b6cc7a682c1209864809cbc46bdc2124d31ddf' \
     "$bootstrap_tmp/bootstrap.sh" | sha256sum -c -
   DOTFILES_REVISION="$bootstrap_revision" sh "$bootstrap_tmp/bootstrap.sh"
 )
