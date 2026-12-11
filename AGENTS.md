@@ -1,0 +1,9 @@
+# Working in this repository
+
+- The supported migration targets are Ubuntu 24.04 LTS, Arch Linux, and Arch Linux on WSL2 on x86-64. CI runs Ubuntu and Arch containers. Verify WSL interop and clipboard behavior separately on a Windows host.
+- Run bootstrap, adoption, rollback, and editor tests with disposable homes and matching XDG paths. Use an isolated socket and disposable home for Herdr tests. Keep the live home, including the AWS symlink and its target, outside testing. If shell startup fails before Git with an AWS-related bubblewrap error, report the exact error and leave the AWS paths in place.
+- Keep Ubuntu's container package setup noninteractive. The container has a TTY for Chezmoi tests, so apt can otherwise wait at the `tzdata` time-zone prompt until the job times out.
+- Give container accounts an empty skeleton and reset XDG paths when changing test homes. Set fixture permissions explicitly, including directory modes, so the runner's umask does not turn identical adoption into a permissions conflict.
+- Strip terminal escape sequences when detecting Chezmoi prompts in PTY tests. A directory change can prompt for approval and an edited file can then prompt independently for overwrite. Exercise both, and verify rollback restores the original modes.
+- Read the failed job's log before changing the migration or rerunning the matrix. An image pull timeout or registry error occurs before the container executes. Keep retries limited to image acquisition so a real test failure remains visible.
+- Use the pinned release for the target architecture and libc. A missing dynamic loader can surface as “No such file or directory” even when the downloaded executable exists. Check the archive layout and run its version command in a disposable environment before publishing a fallback.
