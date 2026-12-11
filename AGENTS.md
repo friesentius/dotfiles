@@ -10,3 +10,9 @@
 - Run the clean-container editor smoke test in the same pinned Mise environment as editor sync. Mason can install Markdownlint successfully while its `/usr/bin/env node` launcher fails later if the smoke test starts Neovim without Mise on PATH. A host with a system Node can hide this failure.
 - Check package names against the supported distro release before adding them to a native batch. Ubuntu 24.04 uses the pinned LazyGit artifact. One unavailable apt package can reject the entire transaction even when verified fallbacks later install every tool.
 - Mise `-C` changes the command working directory. Restore the disposable project directory before editor smoke tests write fixtures.
+
+## Before pushing CI changes
+
+- Review the complete workflow against a clean supported environment, from container setup through the last profile and smoke test. Check what each job shares with earlier steps, especially native packages, PATH, and the working directory.
+- Group fixes into one reviewed change. Run the available checks locally, identify stages that need CI or a WSL host, and show the proposed changes and verification results before asking for approval to push to PR #3.
+- Keep Ubuntu migration, developer, and workstation jobs in separate containers. Changing HOME alone leaves apt packages shared between profiles and can hide a missing dependency.
