@@ -11,5 +11,5 @@ from artifacts import install
 
 with tempfile.TemporaryDirectory(prefix="dotfiles-stylua-") as temp:
     executable = install("stylua", Path(temp))
-    subprocess.run([executable, *sys.argv[1:], "home/dot_config/nvim", "provision/editor-sync.lua", "tests/editor-smoke.lua"],
+    subprocess.run([executable, "--config-path", repo / ".stylua.toml", *sys.argv[1:], "home/dot_config/nvim", "provision/editor-sync.lua", "tests/editor-smoke.lua"],
                    cwd=repo, check=True, env=os.environ)

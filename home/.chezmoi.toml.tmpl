@@ -1,5 +1,7 @@
 {{- $profile := get . "profile" | default (env "DOTFILES_BOOTSTRAP_PROFILE") | default "minimal" -}}
 sourceDir = {{ .chezmoi.workingTree | quote }}
+# Keep native Chezmoi commands consistent with bootstrap permissions.
+umask = 0o022
 
 [data]
 profile = {{ $profile | quote }}

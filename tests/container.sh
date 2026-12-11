@@ -27,7 +27,12 @@ if [ "$(id -u)" -eq 0 ]; then
     chmod 0440 /etc/sudoers.d/dotfiles
     cp -R /src /home/dotfiles/src
     chown -R dotfiles /home/dotfiles/src
-    exec su - dotfiles -s /bin/sh -c "exec sh /home/dotfiles/src/tests/container.sh '$distro' '$suite'"
+    # Start the suite with a known environment and bypass distro login profiles.
+    exec su -s /bin/sh dotfiles -c "exec env -i \
+        HOME=/home/dotfiles USER=dotfiles LOGNAME=dotfiles SHELL=/bin/sh \
+        PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 LC_ALL=C.UTF-8 TZ=Etc/UTC \
+        TERM=xterm-256color CI=true GIT_CONFIG_NOSYSTEM=1 \
+        sh /home/dotfiles/src/tests/container.sh '$distro' '$suite'"
 fi
 
 if [ "$(id -un)" != dotfiles ] || [ "$HOME" != /home/dotfiles ]; then
@@ -35,6 +40,7 @@ if [ "$(id -un)" != dotfiles ] || [ "$HOME" != /home/dotfiles ]; then
     exit 2
 fi
 cd /home/dotfiles/src
+umask 022
 unset XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 export XDG_CONFIG_HOME="$HOME/.config"
 if [ "$distro" = ubuntu ]; then
@@ -68,7 +74,10 @@ printf '\nCold %s provisioning\n' "$suite"
 export PATH="$HOME/.local/bin:$PATH"
 
 printf '\nVerify %s configuration\n' "$suite"
-chezmoi verify
+if ! chezmoi verify; then
+    chezmoi status
+    exit 1
+fi
 
 if [ "$suite" = developer ]; then
     printf '\nSync pinned editor dependencies\n'

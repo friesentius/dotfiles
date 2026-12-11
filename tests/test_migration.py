@@ -28,11 +28,19 @@ class Migration(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="dotfiles-test-")
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
-        self.env = {**os.environ, "HOME": str(self.home), "TERM": "xterm-256color",
-                    "XDG_CONFIG_HOME": str(self.home / ".config"),
-                    "XDG_DATA_HOME": str(self.home / ".local/share"),
-                    "XDG_STATE_HOME": str(self.home / ".local/state"),
-                    "XDG_CACHE_HOME": str(self.home / ".cache")}
+        self.env = {
+            "HOME": str(self.home),
+            "PATH": os.environ["PATH"],
+            "LANG": "C.UTF-8",
+            "LC_ALL": "C.UTF-8",
+            "TZ": "Etc/UTC",
+            "TERM": "xterm-256color",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "XDG_CONFIG_HOME": str(self.home / ".config"),
+            "XDG_DATA_HOME": str(self.home / ".local/share"),
+            "XDG_STATE_HOME": str(self.home / ".local/state"),
+            "XDG_CACHE_HOME": str(self.home / ".cache"),
+        }
         self.state = self.home / ".local/state/dotfiles"
 
     def command(self, *args, success=True, **kwargs):
@@ -73,6 +81,12 @@ class Migration(unittest.TestCase):
         self.assertFalse(self.leaf(".zshrc").is_symlink())
         self.assertFalse(helper.exists())
         self.assertTrue(local_history.is_file() and local_app.is_file())
+
+    def test_native_verify_uses_the_configured_umask(self):
+        self.bootstrap("--profile", "developer")
+        for mask in ("002", "077"):
+            with self.subTest(mask=mask):
+                self.command("sh", "-c", 'umask "$1"; exec chezmoi verify', "sh", mask)
 
     def test_conflict_and_changed_after_apply(self):
         self.bootstrap()
@@ -203,7 +217,10 @@ class Migration(unittest.TestCase):
             self.command("starship", "--version")
             self.command("fzf", "--version")
         except FileNotFoundError:
-            self.skipTest("Starship and fzf are needed for prompt and keybinding checks")
+            message = "Starship and fzf are needed for prompt and keybinding checks"
+            if os.environ.get("CI") == "true":
+                self.fail(message)
+            self.skipTest(message)
         self.command("zsh", "-ic", """
             bindkey '^R' | grep fzf-history-widget &&
             [[ $STARSHIP_CONFIG == */oneline.toml ]] && starship prompt > /tmp/dotfiles-prompt-test-one &&
