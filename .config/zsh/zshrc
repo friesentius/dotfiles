@@ -156,11 +156,13 @@ _dotfiles_init_fzf
 _dotfiles_source_first \
   /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
   /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
+  "${HOME}/.local/share/zsh/zsh-autosuggestions/zsh-autosuggestions.zsh" \
   || true
 
 _dotfiles_source_first \
   /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
   /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+  "${HOME}/.local/share/zsh/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" \
   || true
 
 unfunction _dotfiles_source_first _dotfiles_init_fzf

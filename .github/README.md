@@ -30,7 +30,7 @@ Install tools and apply the shell setup:
 
 `~/.config/dotfiles/setup.sh`
 
-The script supports apt, dnf, pacman, zypper, and apk. It is safe to run again. If sudo is missing or refused, it skips system packages and still finishes the user setup (Starship in `~/.local/bin`, the zsh symlink, and the prompt choice).
+The script is a full bootstrap for apt, dnf, pacman, zypper, and apk. It installs everything these dotfiles use: git, curl, unzip, gcc, make, zsh and its plugins, Neovim 0.10 or newer, fzf 0.48 or newer (`fzf --zsh`), fd, ripgrep, bat, eza, zoxide, starship, xclip, wl-clipboard, and Node.js (Mason uses npm for markdownlint). A distro package is used when it exists and is new enough. Otherwise the official upstream release goes into `~/.local/bin`, and the zsh plugins are cloned into `~/.local/share/zsh`. Those fallbacks do not need sudo. If sudo is missing, system packages are skipped and the fallbacks still run. Re-running skips anything already new enough, then prints what was installed, skipped, and failed.
 
 ## Starship prompt
 

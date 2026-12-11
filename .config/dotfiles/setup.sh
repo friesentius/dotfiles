@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 
-# Install shell, editor, and clipboard tools, then point Starship at the
-# saved prompt style. Safe to re-run. System packages are skipped when sudo
-# is missing or refused; user-level setup still runs.
+# Bootstrap every tool these dotfiles use. Safe to re-run.
+# Distro packages are preferred when they exist and are new enough.
+# Otherwise an official upstream release is installed into ~/.local/bin
+# (zsh plugins are cloned into ~/.local/share/zsh). Those fallbacks do not
+# need sudo. If sudo is missing, system packages are skipped and the
+# fallbacks still run.
 #
 #   setup.sh [--prompt oneline|twoline]
 #
@@ -13,14 +16,31 @@
 set -euo pipefail
 
 PROMPT_FLAG=""
+INSTALL_LOG=""
+SKIP_LOG=""
+FAIL_LOG=""
+FAIL_COUNT=0
+
+NVIM_VERSION="v0.13.0"
+FZF_VERSION="0.75.0"
+FD_VERSION="10.5.2"
+BAT_VERSION="0.27.0"
+RG_VERSION="16.0.0"
+EZA_VERSION="0.23.5"
+ZOXIDE_VERSION="0.11.0"
+NODE_VERSION="22.21.0"
+FZF_MIN="0.48.0"
+NVIM_MIN="0.10.0"
 
 usage() {
   cat <<'EOF'
 Usage: setup.sh [--prompt oneline|twoline]
 
-Installs shell, Neovim, clipboard, and Starship tools for apt, dnf, pacman,
-zypper, and apk. Safe to re-run. If sudo is missing or refused, system
-packages are skipped and user-level setup still runs.
+Installs every tool these dotfiles use on apt, dnf, pacman, zypper, and apk.
+Safe to re-run. A tool that is already installed and new enough is skipped.
+If the distro package is missing or too old, the official upstream release is
+installed into ~/.local/bin without sudo. If sudo itself is missing, system
+packages are skipped and those fallbacks still run.
 
   --prompt oneline|twoline   Starship prompt for this machine.
                              Default: oneline, unless a choice was saved earlier.
@@ -38,6 +58,21 @@ warn() {
 die() {
   printf '\n\033[1;31mERROR:\033[0m %s\n' "$1" >&2
   exit 1
+}
+
+note_install() {
+  INSTALL_LOG+="  - $1"$'\n'
+  info "Installed: $1"
+}
+
+note_skip() {
+  SKIP_LOG+="  - $1"$'\n'
+}
+
+note_fail() {
+  FAIL_COUNT=$((FAIL_COUNT + 1))
+  FAIL_LOG+="  - $1"$'\n'
+  warn "Failed: $1"
 }
 
 valid_prompt_style() {
@@ -130,16 +165,29 @@ if ! FAMILY="$(detect_family)"; then
   die "Unsupported distribution: ${ID:-unknown}"
 fi
 
-info "Distribution family: ${FAMILY} (${ID:-unknown})"
+case "$(uname -m)" in
+  x86_64 | amd64) CPU="x86_64" ;;
+  aarch64 | arm64) CPU="aarch64" ;;
+  *) CPU="$(uname -m)" ;;
+esac
+
+if [[ -f /etc/alpine-release ]] || { command -v ldd >/dev/null 2>&1 && ldd --version 2>&1 | grep -qi musl; }; then
+  LIBC="musl"
+else
+  LIBC="gnu"
+fi
+
+info "Distribution family: ${FAMILY} (${ID:-unknown}), arch ${CPU}, libc ${LIBC}"
 
 SKIP_SYSTEM=0
 if command -v sudo >/dev/null 2>&1 && sudo -v; then
   :
 else
   SKIP_SYSTEM=1
-  warn "sudo is unavailable. System packages will be skipped. User setup still runs."
+  warn "sudo is unavailable. System packages will be skipped. User-level installs still run."
 fi
 
+mkdir -p "${HOME}/.local/bin"
 export PATH="${HOME}/.local/bin:${PATH}"
 
 is_wsl() {
@@ -185,8 +233,7 @@ update_indexes() {
     zypper)
       sudo zypper --non-interactive refresh || warn "zypper refresh failed. Continuing."
       ;;
-    dnf)
-      ;;
+    dnf) ;;
   esac
 }
 
@@ -196,8 +243,6 @@ install_with_pm() {
       sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"
       ;;
     dnf)
-      # --skip-unavailable keeps one missing name (Starship on some Fedora
-      # releases) from failing the rest of the transaction.
       sudo dnf install -y --skip-unavailable "$@"
       ;;
     pacman)
@@ -215,129 +260,480 @@ install_with_pm() {
   esac
 }
 
-install_packages() {
-  local -a pkgs=("$@")
-  local pkg
-  if [[ ${#pkgs[@]} -eq 0 ]]; then
+version_ge() {
+  local lhs="$1"
+  local rhs="$2"
+  local IFS="."
+  # shellcheck disable=SC2206
+  local left=($lhs) right=($rhs)
+  local i n x y
+  n=${#left[@]}
+  if ((${#right[@]} > n)); then
+    n=${#right[@]}
+  fi
+  for ((i = 0; i < n; i++)); do
+    x="${left[i]:-0}"
+    y="${right[i]:-0}"
+    x="${x%%[^0-9]*}"
+    y="${y%%[^0-9]*}"
+    x="${x:-0}"
+    y="${y:-0}"
+    if ((10#$x > 10#$y)); then
+      return 0
+    fi
+    if ((10#$x < 10#$y)); then
+      return 1
+    fi
+  done
+  return 0
+}
+
+refresh_links() {
+  local target_path
+  if ! command -v fd >/dev/null 2>&1 && command -v fdfind >/dev/null 2>&1; then
+    target_path="$(command -v fdfind)"
+    ln -sfn "$target_path" "${HOME}/.local/bin/fd"
+  fi
+  if ! command -v bat >/dev/null 2>&1 && command -v batcat >/dev/null 2>&1; then
+    target_path="$(command -v batcat)"
+    ln -sfn "$target_path" "${HOME}/.local/bin/bat"
+  fi
+  hash -r
+}
+
+tool_version() {
+  local cmd="$1"
+  local raw=""
+  case "$cmd" in
+    nvim)
+      raw="$(nvim --version 2>/dev/null | awk 'NR==1 { print $2 }' || true)"
+      raw="${raw#v}"
+      ;;
+    fzf)
+      raw="$(fzf --version 2>/dev/null | awk '{ print $1 }' || true)"
+      ;;
+    *)
+      raw="$("$cmd" --version 2>/dev/null | awk 'NR==1 { print; exit }' || true)"
+      ;;
+  esac
+  printf '%s\n' "$raw"
+}
+
+tool_ok() {
+  local cmd="$1"
+  local min="${2:-}"
+  local ver
+  refresh_links
+  command -v "$cmd" >/dev/null 2>&1 || return 1
+  if [[ "$cmd" == "fzf" ]] && ! fzf --zsh >/dev/null 2>&1; then
+    return 1
+  fi
+  if [[ -z "$min" ]]; then
+    return 0
+  fi
+  ver="$(tool_version "$cmd")"
+  [[ -n "$ver" ]] && version_ge "$ver" "$min"
+}
+
+try_package() {
+  local pkg="$1"
+  [[ "$SKIP_SYSTEM" -eq 0 ]] || return 1
+  [[ -n "$pkg" ]] || return 1
+  install_with_pm "$pkg"
+}
+
+command_ready() {
+  local cmd="$1"
+  command -v "$cmd" >/dev/null 2>&1 || return 1
+  # BusyBox unzip is on PATH but does not implement `unzip -v`.
+  if [[ "$cmd" == "unzip" ]]; then
+    unzip -v >/dev/null 2>&1
+    return
+  fi
+  return 0
+}
+
+ensure_command() {
+  local cmd="$1"
+  local pkg="$2"
+  refresh_links
+  if command_ready "$cmd"; then
+    note_skip "${cmd} already installed ($(command -v "$cmd"))"
     return 0
   fi
   if [[ "$SKIP_SYSTEM" -eq 1 ]]; then
-    warn "No sudo. Skipping packages: ${pkgs[*]}"
+    note_fail "${cmd} (not installed, and sudo is unavailable)"
+    return 1
+  fi
+  if try_package "$pkg" && { hash -r; command_ready "$cmd"; }; then
+    note_install "${cmd} from package ${pkg}"
     return 0
   fi
+  note_fail "${cmd} (package ${pkg})"
+  return 1
+}
 
-  if install_with_pm "${pkgs[@]}"; then
+download() {
+  local url="$1"
+  local dest="$2"
+  command -v curl >/dev/null 2>&1 || return 1
+  curl -fL --retry 3 --retry-delay 2 -o "$dest" "$url"
+}
+
+find_named() {
+  local root="$1"
+  local name="$2"
+  local found=""
+  while IFS= read -r found; do
+    printf '%s\n' "$found"
+    return 0
+  done < <(find "$root" -type f -name "$name")
+  return 1
+}
+
+install_bin_from_url() {
+  local url="$1"
+  local bin="$2"
+  local tmp archive
+  tmp="$(mktemp -d)"
+  if [[ "$url" == *.tar.xz ]]; then
+    archive="${tmp}/archive.tar.xz"
+  else
+    archive="${tmp}/archive.tar.gz"
+  fi
+  if ! download "$url" "$archive"; then
+    rm -rf "$tmp"
+    return 1
+  fi
+  if [[ "$archive" == *.tar.xz ]]; then
+    tar -C "$tmp" -xJf "$archive" || {
+      rm -rf "$tmp"
+      return 1
+    }
+  else
+    tar -C "$tmp" -xzf "$archive" || {
+      rm -rf "$tmp"
+      return 1
+    }
+  fi
+  local found
+  if ! found="$(find_named "$tmp" "$bin")"; then
+    rm -rf "$tmp"
+    return 1
+  fi
+  cp "$found" "${HOME}/.local/bin/${bin}"
+  chmod 755 "${HOME}/.local/bin/${bin}"
+  rm -rf "$tmp"
+  hash -r
+  if ! "${HOME}/.local/bin/${bin}" --version >/dev/null 2>&1; then
+    rm -f "${HOME}/.local/bin/${bin}"
+    return 1
+  fi
+}
+
+rust_target() {
+  local libc="$1"
+  printf '%s-unknown-linux-%s\n' "$CPU" "$libc"
+}
+
+ensure_tool() {
+  local cmd="$1"
+  local min="$2"
+  local pkg="$3"
+  local url="$4"
+  if tool_ok "$cmd" "$min"; then
+    note_skip "${cmd} $(tool_version "$cmd") already new enough"
     return 0
   fi
-
-  warn "Installing packages one at a time after a batch failure."
-  for pkg in "${pkgs[@]}"; do
-    if ! install_with_pm "$pkg"; then
-      warn "Could not install ${pkg}. Continuing."
+  if try_package "$pkg"; then
+    hash -r
+    if tool_ok "$cmd" "$min"; then
+      note_install "${cmd} $(tool_version "$cmd") from package ${pkg}"
+      return 0
     fi
-  done
-}
-
-package_list() {
-  case "$FAMILY" in
-    apt)
-      local -a pkgs=(
-        git
-        openssh-client
-        zsh
-        neovim
-        ripgrep
-        fd-find
-        fzf
-        curl
-        wget
-        unzip
-        ca-certificates
-        xclip
-        wl-clipboard
-        bat
-        zsh-autosuggestions
-        zsh-syntax-highlighting
-      )
-      if apt-cache show zoxide >/dev/null 2>&1; then
-        pkgs+=(zoxide)
-      else
-        warn "zoxide is unavailable from this apt repository."
-      fi
-      if apt-cache show eza >/dev/null 2>&1; then
-        pkgs+=(eza)
-      else
-        warn "eza is unavailable from this apt repository."
-      fi
-      if apt-cache show starship >/dev/null 2>&1; then
-        pkgs+=(starship)
-      fi
-      printf '%s\n' "${pkgs[@]}"
-      ;;
-    dnf)
-      printf '%s\n' \
-        git openssh-clients zsh neovim ripgrep fd-find fzf \
-        curl wget unzip ca-certificates \
-        zoxide eza starship \
-        xclip wl-clipboard bat \
-        zsh-autosuggestions zsh-syntax-highlighting
-      ;;
-    pacman)
-      printf '%s\n' \
-        git openssh zsh neovim ripgrep fd fzf \
-        curl wget unzip ca-certificates \
-        zoxide eza starship \
-        xclip wl-clipboard bat \
-        zsh-autosuggestions zsh-syntax-highlighting
-      ;;
-    zypper)
-      # The default openSUSE repos do not ship the zsh plugin packages.
-      warn "zsh-autosuggestions and zsh-syntax-highlighting are not in the default openSUSE repositories."
-      printf '%s\n' \
-        git openssh zsh neovim ripgrep fd fzf \
-        curl wget unzip ca-certificates \
-        zoxide eza starship \
-        xclip wl-clipboard bat
-      ;;
-    apk)
-      printf '%s\n' \
-        git openssh-client zsh neovim ripgrep fd fzf \
-        curl wget unzip ca-certificates \
-        zoxide eza starship \
-        xclip wl-clipboard bat \
-        zsh-autosuggestions zsh-syntax-highlighting
-      ;;
-  esac
-}
-
-link_user_bin() {
-  local name="$1"
-  local target="$2"
-  local target_path
-  if command -v "$name" >/dev/null 2>&1; then
+  fi
+  if [[ -n "$url" ]] && install_bin_from_url "$url" "$cmd" && tool_ok "$cmd" "$min"; then
+    note_install "${cmd} $(tool_version "$cmd") from upstream into ~/.local/bin"
     return 0
   fi
-  if ! command -v "$target" >/dev/null 2>&1; then
-    return 0
-  fi
-  target_path="$(command -v "$target")"
-  mkdir -p "${HOME}/.local/bin"
-  ln -sfn "$target_path" "${HOME}/.local/bin/${name}"
+  note_fail "${cmd}"
+  return 1
 }
 
-install_starship_user() {
+fd_url() {
+  printf 'https://github.com/sharkdp/fd/releases/download/v%s/fd-v%s-%s.tar.gz\n' \
+    "$FD_VERSION" "$FD_VERSION" "$(rust_target "$LIBC")"
+}
+
+bat_url() {
+  printf 'https://github.com/sharkdp/bat/releases/download/v%s/bat-v%s-%s.tar.gz\n' \
+    "$BAT_VERSION" "$BAT_VERSION" "$(rust_target "$LIBC")"
+}
+
+rg_url() {
+  printf 'https://github.com/BurntSushi/ripgrep/releases/download/%s/ripgrep-%s-%s.tar.gz\n' \
+    "$RG_VERSION" "$RG_VERSION" "$(rust_target "$LIBC")"
+}
+
+eza_url() {
+  local target
+  target="$(rust_target "$LIBC")"
+  # eza publishes a musl build for x86_64 only.
+  if [[ "$LIBC" == "musl" && "$CPU" == "aarch64" ]]; then
+    target="$(rust_target gnu)"
+  fi
+  printf 'https://github.com/eza-community/eza/releases/download/v%s/eza_%s.tar.gz\n' \
+    "$EZA_VERSION" "$target"
+}
+
+zoxide_url() {
+  # Upstream ships a static musl build for Linux.
+  printf 'https://github.com/ajeetdsouza/zoxide/releases/download/v%s/zoxide-%s-%s.tar.gz\n' \
+    "$ZOXIDE_VERSION" "$ZOXIDE_VERSION" "$(rust_target musl)"
+}
+
+fzf_url() {
+  local arch="amd64"
+  [[ "$CPU" == "aarch64" ]] && arch="arm64"
+  printf 'https://github.com/junegunn/fzf/releases/download/v%s/fzf-%s-linux_%s.tar.gz\n' \
+    "$FZF_VERSION" "$FZF_VERSION" "$arch"
+}
+
+install_neovim_upstream() {
+  local arch="x86_64"
+  [[ "$CPU" == "aarch64" ]] && arch="arm64"
+  local url="https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-${arch}.tar.gz"
+  local tmp="${HOME}/.local/lib"
+  local archive
+  mkdir -p "$tmp"
+  archive="$(mktemp)"
+  if ! download "$url" "$archive"; then
+    rm -f "$archive"
+    return 1
+  fi
+  rm -rf "${tmp}/nvim-linux" "${tmp}/nvim-linux-${arch}"
+  if ! tar -C "$tmp" -xzf "$archive"; then
+    rm -f "$archive"
+    return 1
+  fi
+  rm -f "$archive"
+  if [[ ! -d "${tmp}/nvim-linux-${arch}" ]]; then
+    return 1
+  fi
+  mv "${tmp}/nvim-linux-${arch}" "${tmp}/nvim-linux"
+  ln -sfn "${tmp}/nvim-linux/bin/nvim" "${HOME}/.local/bin/nvim"
+  hash -r
+  if ! nvim --version >/dev/null 2>&1; then
+    rm -f "${HOME}/.local/bin/nvim"
+    return 1
+  fi
+}
+
+ensure_neovim() {
+  local pkg="neovim"
+  if tool_ok nvim "$NVIM_MIN"; then
+    note_skip "nvim $(tool_version nvim) already new enough"
+    return 0
+  fi
+  if try_package "$pkg"; then
+    hash -r
+    if tool_ok nvim "$NVIM_MIN"; then
+      note_install "nvim $(tool_version nvim) from package ${pkg}"
+      return 0
+    fi
+  fi
+  if [[ "$LIBC" == "musl" ]]; then
+    note_fail "nvim >= ${NVIM_MIN} (distro package is too old, and the upstream build is glibc-only)"
+    return 1
+  fi
+  info "Installing Neovim ${NVIM_VERSION} from upstream"
+  if install_neovim_upstream && tool_ok nvim "$NVIM_MIN"; then
+    note_install "nvim $(tool_version nvim) from upstream into ~/.local"
+    return 0
+  fi
+  note_fail "nvim >= ${NVIM_MIN}"
+  return 1
+}
+
+ensure_starship() {
   if command -v starship >/dev/null 2>&1; then
+    note_skip "starship already installed ($(command -v starship))"
     return 0
+  fi
+  if try_package starship; then
+    hash -r
+    if command -v starship >/dev/null 2>&1; then
+      note_install "starship from package starship"
+      return 0
+    fi
   fi
   if ! command -v curl >/dev/null 2>&1; then
-    warn "curl is not available, so Starship was not installed."
+    note_fail "starship (curl is not available)"
+    return 1
+  fi
+  info "Installing Starship from the official installer"
+  if curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "${HOME}/.local/bin"; then
+    hash -r
+    if command -v starship >/dev/null 2>&1; then
+      note_install "starship from the official installer into ~/.local/bin"
+      return 0
+    fi
+  fi
+  note_fail "starship"
+  return 1
+}
+
+ensure_build_tools() {
+  if command -v gcc >/dev/null 2>&1 && command -v make >/dev/null 2>&1; then
+    note_skip "gcc and make already installed"
     return 0
   fi
-  info "Installing Starship into ~/.local/bin"
-  mkdir -p "${HOME}/.local/bin"
-  if ! curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "${HOME}/.local/bin"; then
-    warn "Could not install Starship. The prompt stays the shell default until Starship is installed."
+  if [[ "$SKIP_SYSTEM" -eq 1 ]]; then
+    note_fail "gcc and make (no sudo, needed to compile treesitter and telescope-fzf-native)"
+    return 1
   fi
+  local ok=0
+  case "$FAMILY" in
+    apt)
+      try_package build-essential && ok=1
+      ;;
+    apk)
+      try_package build-base && ok=1
+      ;;
+    *)
+      try_package gcc || true
+      try_package make || true
+      ok=1
+      ;;
+  esac
+  hash -r
+  if command -v gcc >/dev/null 2>&1 && command -v make >/dev/null 2>&1; then
+    note_install "gcc and make"
+    return 0
+  fi
+  if [[ "$ok" -eq 0 ]]; then
+    note_fail "gcc and make"
+  else
+    note_fail "gcc and make (packages installed but the compilers are not on PATH)"
+  fi
+  return 1
+}
+
+find_plugin() {
+  local name="$1"
+  local file="$2"
+  local candidate
+  for candidate in \
+    "/usr/share/${name}/${file}" \
+    "/usr/share/zsh/plugins/${name}/${file}" \
+    "${HOME}/.local/share/zsh/${name}/${file}"; do
+    if [[ -r "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+ensure_plugin() {
+  local name="$1"
+  local file="$2"
+  local url="$3"
+  local pkg="$4"
+  local existing dest
+  if existing="$(find_plugin "$name" "$file")"; then
+    note_skip "${name} (${existing})"
+    return 0
+  fi
+  if [[ "$SKIP_SYSTEM" -eq 0 ]]; then
+    try_package "$pkg" || true
+    if existing="$(find_plugin "$name" "$file")"; then
+      note_install "${name} from package ${pkg}"
+      return 0
+    fi
+  fi
+  if ! command -v git >/dev/null 2>&1; then
+    note_fail "${name} (git is not available to clone it)"
+    return 1
+  fi
+  dest="${HOME}/.local/share/zsh/${name}"
+  rm -rf "$dest"
+  info "Cloning ${name}"
+  if GIT_TERMINAL_PROMPT=0 git clone --depth 1 "$url" "$dest" && [[ -r "${dest}/${file}" ]]; then
+    note_install "${name} cloned to ${dest}"
+    return 0
+  fi
+  note_fail "${name}"
+  return 1
+}
+
+ensure_node() {
+  refresh_links
+  if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 \
+    && node --version >/dev/null 2>&1 && npm --version >/dev/null 2>&1; then
+    note_skip "node $(node --version 2>/dev/null || true) and npm already installed"
+    return 0
+  fi
+  if [[ "$SKIP_SYSTEM" -eq 0 ]]; then
+    case "$FAMILY" in
+      apt | apk)
+        try_package nodejs || true
+        try_package npm || true
+        ;;
+      *)
+        try_package nodejs || true
+        try_package npm || true
+        ;;
+    esac
+    hash -r
+    if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 \
+      && node --version >/dev/null 2>&1 && npm --version >/dev/null 2>&1; then
+      note_install "node $(node --version 2>/dev/null || true) from packages"
+      return 0
+    fi
+  fi
+  if [[ "$LIBC" == "musl" ]]; then
+    note_fail "node and npm (no distro package, and the upstream build is glibc-only)"
+    return 1
+  fi
+  if [[ "$CPU" != "x86_64" && "$CPU" != "aarch64" ]]; then
+    note_fail "node (no upstream build for ${CPU})"
+    return 1
+  fi
+  local node_arch="x64"
+  [[ "$CPU" == "aarch64" ]] && node_arch="arm64"
+  local url="https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz"
+  local tmp archive dest
+  if ! command -v xz >/dev/null 2>&1 && [[ "$SKIP_SYSTEM" -eq 0 ]]; then
+    local xz_pkg="xz"
+    [[ "$FAMILY" == "apt" ]] && xz_pkg="xz-utils"
+    try_package "$xz_pkg" || true
+    hash -r
+  fi
+  tmp="$(mktemp -d)"
+  archive="${tmp}/node.tar.xz"
+  info "Installing Node.js ${NODE_VERSION} from upstream"
+  if ! download "$url" "$archive" || ! tar -C "$tmp" -xJf "$archive"; then
+    rm -rf "$tmp"
+    note_fail "node and npm"
+    return 1
+  fi
+  dest="${HOME}/.local/lib/node"
+  rm -rf "$dest"
+  mkdir -p "${HOME}/.local/lib"
+  mv "${tmp}/node-v${NODE_VERSION}-linux-${node_arch}" "$dest"
+  rm -rf "$tmp"
+  ln -sfn "${dest}/bin/node" "${HOME}/.local/bin/node"
+  ln -sfn "${dest}/bin/npm" "${HOME}/.local/bin/npm"
+  ln -sfn "${dest}/bin/npx" "${HOME}/.local/bin/npx"
+  hash -r
+  if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 \
+    && node --version >/dev/null 2>&1 && npm --version >/dev/null 2>&1; then
+    note_install "node $(node --version) from upstream into ~/.local"
+    return 0
+  fi
+  note_fail "node and npm"
+  return 1
 }
 
 install_win32yank() {
@@ -347,48 +743,29 @@ install_win32yank() {
     return 0
   fi
   if command -v win32yank.exe >/dev/null 2>&1; then
-    info "win32yank.exe is already installed"
+    note_skip "win32yank.exe already installed"
     return 0
   fi
-  if ! command -v curl >/dev/null 2>&1; then
-    warn "curl is not available, so win32yank was not installed. WSL can still use clip.exe."
-    return 0
+  if ! command -v curl >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
+    note_fail "win32yank (curl and unzip are required)"
+    return 1
   fi
-  if ! command -v unzip >/dev/null 2>&1; then
-    warn "unzip is not available, so win32yank was not installed. WSL can still use clip.exe."
-    return 0
-  fi
-
   info "Installing win32yank.exe into ~/.local/bin"
   tmp="$(mktemp -d)"
-  if ! curl -fsSL -o "${tmp}/win32yank.zip" "$url"; then
-    warn "Could not download win32yank. WSL can still use clip.exe."
+  if ! download "$url" "${tmp}/win32yank.zip" || ! unzip -oq "${tmp}/win32yank.zip" -d "$tmp"; then
     rm -rf "$tmp"
-    return 0
+    note_fail "win32yank"
+    return 1
   fi
-  if ! unzip -oq "${tmp}/win32yank.zip" -d "$tmp"; then
-    warn "Could not unpack win32yank. WSL can still use clip.exe."
+  if ! exe="$(find_named "$tmp" "win32yank.exe")"; then
     rm -rf "$tmp"
-    return 0
+    note_fail "win32yank (archive layout)"
+    return 1
   fi
-  if ! command -v find >/dev/null 2>&1; then
-    warn "find is not available, so win32yank was not installed. WSL can still use clip.exe."
-    rm -rf "$tmp"
-    return 0
-  fi
-  exe=""
-  while IFS= read -r exe; do
-    break
-  done < <(find "$tmp" -type f -name 'win32yank.exe')
-  if [[ -z "$exe" ]]; then
-    warn "The win32yank archive did not contain win32yank.exe."
-    rm -rf "$tmp"
-    return 0
-  fi
-  mkdir -p "${HOME}/.local/bin"
   cp "$exe" "${HOME}/.local/bin/win32yank.exe"
   chmod 755 "${HOME}/.local/bin/win32yank.exe"
   rm -rf "$tmp"
+  note_install "win32yank.exe into ~/.local/bin"
 }
 
 save_prompt_style() {
@@ -421,11 +798,8 @@ save_prompt_style() {
 
 fix_zsh_symlink() {
   info "Ensuring portable ~/.zshrc symlink"
-
   local target="${HOME}/.config/zsh/zshrc"
-
   [[ -f "$target" ]] || die "Missing ${target}"
-
   ln -sfn ".config/zsh/zshrc" "${HOME}/.zshrc"
 }
 
@@ -433,7 +807,7 @@ set_default_shell() {
   local zsh_path=""
   local candidate
 
-  for candidate in /usr/bin/zsh /bin/zsh /usr/local/bin/zsh; do
+  for candidate in /usr/bin/zsh /bin/zsh /usr/local/bin/zsh "${HOME}/.local/bin/zsh"; do
     if [[ -x "$candidate" ]] && grep -Fxq "$candidate" /etc/shells; then
       zsh_path="$candidate"
       break
@@ -443,7 +817,6 @@ set_default_shell() {
   if [[ -z "$zsh_path" ]]; then
     if command -v zsh >/dev/null 2>&1; then
       warn "Zsh is installed, but no valid Zsh path was found in /etc/shells."
-      warn "Current Zsh executable: $(command -v zsh 2>/dev/null || echo unknown)"
     else
       warn "Zsh is not installed, so the default shell was left unchanged."
     fi
@@ -452,7 +825,6 @@ set_default_shell() {
 
   if [[ "${SHELL:-}" != "$zsh_path" ]]; then
     info "Setting Zsh as the default shell: ${zsh_path}"
-    # Without a terminal, don't wait on a password prompt.
     if [[ -t 0 ]]; then
       if ! chsh -s "$zsh_path"; then
         warn "Could not change the default shell. Run: chsh -s ${zsh_path}"
@@ -465,126 +837,119 @@ set_default_shell() {
   fi
 }
 
-version_ge() {
-  local lhs="$1"
-  local rhs="$2"
-  local IFS="."
-  # shellcheck disable=SC2206
-  local left=($lhs) right=($rhs)
-  local i n x y
-  n=${#left[@]}
-  if ((${#right[@]} > n)); then
-    n=${#right[@]}
+show_run() {
+  local label="$1"
+  shift
+  local out
+  if out="$("$@" 2>&1)"; then
+    printf '  ✓ %s: %s\n' "$label" "$(printf '%s\n' "$out" | awk 'NR==1 { print }')"
+    return 0
   fi
-  for ((i = 0; i < n; i++)); do
-    x="${left[i]:-0}"
-    y="${right[i]:-0}"
-    x="${x%%[^0-9]*}"
-    y="${y%%[^0-9]*}"
-    x="${x:-0}"
-    y="${y:-0}"
-    if ((10#$x > 10#$y)); then
-      return 0
-    fi
-    if ((10#$x < 10#$y)); then
-      return 1
-    fi
-  done
-  return 0
+  printf '  ✗ %s failed to run\n' "$label"
+  return 1
 }
 
-check_nvim_version() {
-  local raw ver
-  command -v nvim >/dev/null 2>&1 || return 0
-  raw="$(nvim --version | awk 'NR==1 { print $2 }')"
-  ver="${raw#v}"
-  if [[ -z "$ver" ]] || ! version_ge "$ver" "0.10.0"; then
-    warn "Neovim ${ver:-unknown} is older than 0.10. OSC 52 clipboard and this config need 0.10 or newer. The distro package was left in place."
-  fi
-}
-
-verify() {
-  info "Verifying tools"
-
-  local failed=0
-
-  check_tool() {
-    local name="$1"
-    shift
-    local command_name
-    for command_name in "$@"; do
-      if command -v "$command_name" >/dev/null 2>&1; then
-        printf '  ✓ %s (%s)\n' "$name" "$(command -v "$command_name")"
-        return 0
-      fi
-    done
-    printf '  ✗ %s\n' "$name"
-    failed=1
-  }
-
-  report_optional() {
-    local name="$1"
-    shift
-    local command_name
-    for command_name in "$@"; do
-      if command -v "$command_name" >/dev/null 2>&1; then
-        printf '  ✓ %s (%s)\n' "$name" "$(command -v "$command_name")"
-        return 0
-      fi
-    done
-    printf '  - %s not installed\n' "$name"
-  }
-
-  check_tool "git" git
-  check_tool "zsh" zsh
-  check_tool "nvim" nvim
-  check_tool "starship" starship
-  check_tool "zoxide" zoxide
-  check_tool "ripgrep" rg
-  check_tool "fd" fd fdfind
-  check_tool "fzf" fzf
-  report_optional "xclip" xclip
-  report_optional "wl-clipboard" wl-copy
-  report_optional "bat" bat
-  report_optional "eza" eza
-  if is_wsl; then
-    report_optional "win32yank" win32yank.exe
-  fi
-
-  if [[ -L "${HOME}/.zshrc" ]]; then
-    printf '  ✓ ~/.zshrc -> %s\n' "$(readlink "${HOME}/.zshrc")"
+print_summary() {
+  printf '\n\033[1;34m==>\033[0m Summary\n'
+  printf '\nInstalled:\n'
+  if [[ -n "$INSTALL_LOG" ]]; then
+    printf '%s' "$INSTALL_LOG"
   else
-    printf '  ✗ ~/.zshrc is not a symlink\n'
-    failed=1
+    printf '  (none)\n'
   fi
-
-  if ! command -v xclip >/dev/null 2>&1 && ! command -v wl-copy >/dev/null 2>&1; then
-    if is_wsl && command -v win32yank.exe >/dev/null 2>&1; then
-      :
-    else
-      warn "No xclip or wl-copy. Yank still uses OSC 52 when there is no display and Neovim is 0.10 or newer."
-    fi
+  printf '\nSkipped:\n'
+  if [[ -n "$SKIP_LOG" ]]; then
+    printf '%s' "$SKIP_LOG"
+  else
+    printf '  (none)\n'
   fi
-
-  if [[ $failed -ne 0 ]]; then
-    warn "Setup completed, but some checks failed."
+  printf '\nFailed:\n'
+  if [[ -n "$FAIL_LOG" ]]; then
+    printf '%s' "$FAIL_LOG"
+  else
+    printf '  (none)\n'
   fi
 }
+
+fd_pkg="fd"
+rg_pkg="ripgrep"
+if [[ "$FAMILY" == "apt" || "$FAMILY" == "dnf" ]]; then
+  fd_pkg="fd-find"
+fi
 
 update_indexes
 
-mapfile -t PACKAGE_NAMES < <(package_list)
-install_packages "${PACKAGE_NAMES[@]}"
+if [[ "$SKIP_SYSTEM" -eq 0 ]]; then
+  try_package ca-certificates || warn "Could not install ca-certificates. HTTPS downloads may fail."
+fi
 
-link_user_bin fd fdfind
-link_user_bin bat batcat
-install_starship_user
-install_win32yank
+ensure_command curl curl || true
+ensure_command git git || true
+ensure_command unzip unzip || true
+ensure_command tar tar || true
+ensure_build_tools || true
+
+ensure_tool fd "" "$fd_pkg" "$(fd_url)" || true
+ensure_tool rg "" "$rg_pkg" "$(rg_url)" || true
+ensure_tool bat "" bat "$(bat_url)" || true
+ensure_tool eza "" eza "$(eza_url)" || true
+ensure_tool zoxide "" zoxide "$(zoxide_url)" || true
+ensure_tool fzf "$FZF_MIN" fzf "$(fzf_url)" || true
+ensure_neovim || true
+ensure_starship || true
+ensure_command zsh zsh || true
+ensure_tool xclip "" xclip "" || true
+ensure_tool wl-copy "" wl-clipboard "" || true
+
+ensure_plugin zsh-autosuggestions zsh-autosuggestions.zsh \
+  https://github.com/zsh-users/zsh-autosuggestions.git zsh-autosuggestions || true
+ensure_plugin zsh-syntax-highlighting zsh-syntax-highlighting.zsh \
+  https://github.com/zsh-users/zsh-syntax-highlighting.git zsh-syntax-highlighting || true
+
+ensure_node || true
+install_win32yank || true
+
 save_prompt_style
 fix_zsh_symlink
 set_default_shell
-check_nvim_version
-verify
+
+info "Checking that each tool runs"
+show_run git git --version || true
+show_run curl curl --version || true
+show_run unzip unzip -v || true
+show_run gcc gcc --version || true
+show_run make make --version || true
+show_run zsh zsh --version || true
+show_run nvim nvim --version || true
+show_run fzf fzf --version || true
+show_run "fzf --zsh" fzf --zsh || true
+show_run fd fd --version || true
+show_run rg rg --version || true
+show_run bat bat --version || true
+show_run eza eza --version || true
+show_run zoxide zoxide --version || true
+show_run starship starship --version || true
+show_run xclip xclip -version || true
+show_run wl-copy wl-copy --version || true
+show_run node node --version || true
+show_run npm npm --version || true
+if find_plugin zsh-autosuggestions zsh-autosuggestions.zsh >/dev/null; then
+  printf '  ✓ zsh-autosuggestions\n'
+else
+  printf '  ✗ zsh-autosuggestions missing\n'
+fi
+if find_plugin zsh-syntax-highlighting zsh-syntax-highlighting.zsh >/dev/null; then
+  printf '  ✓ zsh-syntax-highlighting\n'
+else
+  printf '  ✗ zsh-syntax-highlighting missing\n'
+fi
+
+print_summary
+
+if [[ "$FAIL_COUNT" -ne 0 ]]; then
+  warn "Setup finished with ${FAIL_COUNT} failure(s)."
+  exit 1
+fi
 
 info "Setup complete"
 printf '\nRun:\n  exec zsh\n'
