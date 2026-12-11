@@ -49,7 +49,10 @@ case "$distro" in
         (
           cd "$project"
           git init -q
-          HOME=$test_home XDG_CONFIG_HOME=$test_home/.config PATH="$test_home/.local/bin:$PATH"             DOTFILES_TEST_SCRIPT=/home/dotfiles/src/tests/editor-smoke.lua nvim --headless             -c "lua dofile(vim.env.DOTFILES_TEST_SCRIPT)" -c "qa!"
+          export HOME=$test_home XDG_CONFIG_HOME=$test_home/.config PATH="$test_home/.local/bin:$PATH"
+          export DOTFILES_TEST_SCRIPT=/home/dotfiles/src/tests/editor-smoke.lua
+          mise -C /home/dotfiles/src/provision exec node rust -- nvim --headless \
+            -c "lua dofile(vim.env.DOTFILES_TEST_SCRIPT)" -c "qa!"
         )
       fi
     done
