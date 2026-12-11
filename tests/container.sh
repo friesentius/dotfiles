@@ -9,7 +9,8 @@ case "$distro" in
   suse) zypper --non-interactive install ca-certificates git python3 sudo zsh curl shadow ;;
   alpine) apk add ca-certificates git python3 sudo zsh curl bash shadow ;;
 esac
-useradd --create-home dotfiles
+mkdir -p /tmp/dotfiles-empty-skeleton
+useradd --create-home --skel /tmp/dotfiles-empty-skeleton dotfiles
 printf 'dotfiles ALL=(root) NOPASSWD: ALL\n' > /etc/sudoers.d/dotfiles
 chmod 0440 /etc/sudoers.d/dotfiles
 # Keep the checkout writable and owned by the test account.
@@ -18,6 +19,8 @@ chown -R dotfiles /home/dotfiles/src
 su - dotfiles -s /bin/sh -c "
     set -eu
     cd /home/dotfiles/src
+    unset XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
+    export XDG_CONFIG_HOME=\$HOME/.config
     ./bootstrap.sh
     ./bootstrap.sh
     export PATH=\$HOME/.local/bin:\$PATH
@@ -28,36 +31,38 @@ su - dotfiles -s /bin/sh -c "
     # Run the actual sudo adapter against a profile with missing native tools.
     # The first server setup used local artifacts, so this run uses a clean home.
     native_home=\$(mktemp -d)
-    HOME=\$native_home PATH=/usr/local/bin:/usr/bin:/bin ./bootstrap.sh --profile server --system-packages
+    HOME=\$native_home XDG_CONFIG_HOME=\$native_home/.config PATH=/usr/local/bin:/usr/bin:/bin ./bootstrap.sh --profile server --system-packages
 "
 case "$distro" in
   ubuntu) su - dotfiles -s /bin/sh -c '
     set -eu
+    unset XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
     cd /home/dotfiles/src
     for profile in developer workstation; do
       test_home=$(mktemp -d)
-      HOME=$test_home ./bootstrap.sh --profile "$profile" --system-packages
+      HOME=$test_home XDG_CONFIG_HOME=$test_home/.config ./bootstrap.sh --profile "$profile" --system-packages
       if [ "$profile" = developer ]; then
-        HOME=$test_home ./bootstrap.sh editor-sync
+        HOME=$test_home XDG_CONFIG_HOME=$test_home/.config ./bootstrap.sh editor-sync
         project=$(mktemp -d)
         (
           cd "$project"
           git init -q
-          HOME=$test_home PATH="$test_home/.local/bin:$PATH"             DOTFILES_TEST_SCRIPT=/home/dotfiles/src/tests/editor-smoke.lua nvim --headless             -c "lua dofile(vim.env.DOTFILES_TEST_SCRIPT)" -c "qa!"
+          HOME=$test_home XDG_CONFIG_HOME=$test_home/.config PATH="$test_home/.local/bin:$PATH"             DOTFILES_TEST_SCRIPT=/home/dotfiles/src/tests/editor-smoke.lua nvim --headless             -c "lua dofile(vim.env.DOTFILES_TEST_SCRIPT)" -c "qa!"
         )
       fi
     done
   ' ;;
   alpine) su - dotfiles -s /bin/sh -c '
     set -eu
+    unset XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
     cd /home/dotfiles/src
     test_home=$(mktemp -d)
-    if HOME=$test_home ./bootstrap.sh --profile workstation --system-packages > "$test_home/result" 2>&1; then
+    if HOME=$test_home XDG_CONFIG_HOME=$test_home/.config ./bootstrap.sh --profile workstation --system-packages > "$test_home/result" 2>&1; then
       cat "$test_home/result"
       exit 1
     fi
     cat "$test_home/result"
     grep -F "No verified asset for herdr" "$test_home/result"
-    HOME=$test_home ./bootstrap.sh --config-only
+    HOME=$test_home XDG_CONFIG_HOME=$test_home/.config ./bootstrap.sh --config-only
   ' ;;
 esac

@@ -227,6 +227,7 @@ class Artifacts(unittest.TestCase):
                 for tool in ("chezmoi", "starship", "fzf", "rg", "fd", "zoxide", "mise"):
                     self.assertIsNotNone(select(tool, arch, libc), (tool, arch, libc))
             self.assertIsNone(select("herdr", arch, "musl"))
+        self.assertIn("linux-musl_amd64", select("chezmoi", "x86_64", "musl")["url"])
         self.assertIsNone(select("chezmoi", "riscv64", "glibc"))
         self.assertIsNone(select("chezmoi", "x86_64", None))
 
