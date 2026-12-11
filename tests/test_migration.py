@@ -95,6 +95,7 @@ class Migration(unittest.TestCase):
         fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 120, 0, 0))
         output = b""
         answered = False
+        overwrite = False
         deadline = time.monotonic() + 30
         try:
             while time.monotonic() < deadline:
@@ -111,9 +112,12 @@ class Migration(unittest.TestCase):
                     break
                 output += data
                 visible = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", output)
-                if not answered and b"diff/yes/no/all/quit" in visible:
+                if not answered and b"yes/no/all/quit" in visible:
                     os.write(fd, b"all\r")
                     answered = True
+                if not overwrite and b"overwrite/all-overwrite/skip" in visible:
+                    os.write(fd, b"all-overwrite\r")
+                    overwrite = True
             else:
                 self.fail(f"Interactive replacement timed out: {output[-1000:]!r}")
         finally:
