@@ -1,0 +1,10 @@
+{{- $profile := get . "profile" | default (env "DOTFILES_BOOTSTRAP_PROFILE") | default "minimal" -}}
+{{- $full := or (eq $profile "developer") (eq $profile "workstation") -}}
+sourceDir = {{ .chezmoi.workingTree | quote }}
+
+[data]
+profile = {{ $profile | quote }}
+editor = {{ if hasKey . "editor" }}{{ .editor }}{{ else }}{{ $full }}{{ end }}
+herdr = {{ if hasKey . "herdr" }}{{ .herdr }}{{ else }}{{ $full }}{{ end }}
+navigatorRoots = {{ if hasKey . "navigatorRoots" }}{{ .navigatorRoots | toJson }}{{ else }}["~/workspace","~/projects"]{{ end }}
+localIgnore = {{ get . "localIgnore" | default (list) | toJson }}

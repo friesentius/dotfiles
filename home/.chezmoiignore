@@ -1,0 +1,11 @@
+{{ if not (get . "editor") -}}
+.config/nvim
+.config/nvim/**
+{{ end -}}
+{{ if not (get . "herdr") -}}
+.config/herdr
+.config/herdr/**
+{{ end -}}
+{{ range (get . "localIgnore") -}}
+{{ . }}
+{{ end -}}

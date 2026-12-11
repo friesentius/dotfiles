@@ -1,0 +1,186 @@
+# Native package names. Missing entries fall back to releases.toml when available.
+[tool.zsh]
+minimum = "5.8"
+arch = "zsh"
+debian = "zsh"
+fedora = "zsh"
+suse = "zsh"
+alpine = "zsh"
+
+[tool.starship]
+arch = "starship"
+fedora = "starship"
+suse = "starship"
+alpine = "starship"
+
+[tool.fzf]
+profile = "server"
+arch = "fzf"
+debian = "fzf"
+fedora = "fzf"
+suse = "fzf"
+alpine = "fzf"
+
+[tool.rg]
+profile = "server"
+arch = "ripgrep"
+debian = "ripgrep"
+fedora = "ripgrep"
+suse = "ripgrep"
+alpine = "ripgrep"
+
+[tool.fd]
+profile = "server"
+aliases = ["fdfind"]
+arch = "fd"
+debian = "fd-find"
+fedora = "fd-find"
+suse = "fd"
+alpine = "fd"
+
+[tool.zoxide]
+profile = "server"
+arch = "zoxide"
+debian = "zoxide"
+fedora = "zoxide"
+suse = "zoxide"
+alpine = "zoxide"
+
+[tool.bat]
+profile = "developer"
+aliases = ["batcat"]
+arch = "bat"
+debian = "bat"
+fedora = "bat"
+suse = "bat"
+alpine = "bat"
+
+[tool.eza]
+profile = "developer"
+arch = "eza"
+debian = "eza"
+fedora = "eza"
+suse = "eza"
+alpine = "eza"
+
+[tool.nvim]
+profile = "developer"
+feature = "editor"
+minimum = "0.11.3"
+arch = "neovim"
+debian = "neovim"
+fedora = "neovim"
+suse = "neovim"
+alpine = "neovim"
+
+[tool.cc]
+profile = "developer"
+arch = "gcc"
+debian = "build-essential"
+fedora = "gcc glibc-devel"
+suse = "gcc glibc-devel"
+alpine = "build-base"
+probe = "compile"
+
+[tool."c++"]
+profile = "developer"
+arch = "gcc"
+debian = "build-essential"
+fedora = "gcc-c++"
+suse = "gcc-c++"
+alpine = "build-base"
+probe = "compile"
+
+[tool.make]
+profile = "developer"
+arch = "make"
+debian = "make"
+fedora = "make"
+suse = "make"
+alpine = "make"
+
+[tool.unzip]
+profile = "developer"
+arch = "unzip"
+debian = "unzip"
+fedora = "unzip"
+suse = "unzip"
+alpine = "unzip"
+
+[tool.curl]
+profile = "developer"
+arch = "curl"
+debian = "curl"
+fedora = "curl"
+suse = "curl"
+alpine = "curl"
+
+[tool.herdr]
+profile = "developer"
+feature = "herdr"
+exact = "0.9.5"
+
+[tool.mise]
+profile = "developer"
+minimum = "2026.12.6"
+
+[tool.wl-copy]
+profile = "workstation"
+capability = "wayland"
+arch = "wl-clipboard"
+debian = "wl-clipboard"
+fedora = "wl-clipboard"
+suse = "wl-clipboard"
+alpine = "wl-clipboard"
+
+[tool.xclip]
+profile = "workstation"
+capability = "x11"
+arch = "xclip"
+debian = "xclip"
+fedora = "xclip"
+suse = "xclip"
+alpine = "xclip"
+
+[tool."win32yank.exe"]
+profile = "workstation"
+capability = "wsl"
+artifact = "win32yank"
+
+[tool.btop]
+profile = "workstation"
+arch = "btop"
+debian = "btop"
+fedora = "btop"
+suse = "btop"
+alpine = "btop"
+
+[tool.lazygit]
+profile = "workstation"
+arch = "lazygit"
+debian = "lazygit"
+fedora = "lazygit"
+suse = "lazygit"
+alpine = "lazygit"
+
+[tool.lazydocker]
+profile = "workstation"
+arch = "lazydocker"
+alpine = "lazydocker"
+
+[tool.lnav]
+profile = "workstation"
+arch = "lnav"
+debian = "lnav"
+fedora = "lnav"
+suse = "lnav"
+alpine = "lnav"
+
+# Treesitter and the Rust plugin builds need an assembler and system headers.
+[tool.pkg-config]
+profile = "developer"
+arch = "pkgconf"
+debian = "pkg-config"
+fedora = "pkgconf-pkg-config"
+suse = "pkgconf-pkg-config"
+alpine = "pkgconf"

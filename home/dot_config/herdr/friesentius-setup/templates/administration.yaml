@@ -1,0 +1,19 @@
+workspaces:
+  - name: __NAME__
+    root: __ROOT__
+    focus: true
+    tabs:
+      - label: Admin
+        panes:
+          - id: shell
+            focus: true
+            command: ":"
+          - id: monitor
+            from: shell
+            split: right
+            ratio: 0.60
+            command: btop
+          - from: monitor
+            split: down
+            ratio: 0.55
+            command: 'if command -v journalctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then journalctl -n 100 -f --no-pager; else printf "journald is unavailable on this host.\n"; fi'

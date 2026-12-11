@@ -1,0 +1,42 @@
+
+[[plugin]]
+id = "cantona.herdr-revive"
+source = "cantona/herdr-revive"
+commit = "9854631bb6bbea1b64b951a0b6396b50ad42c5a5"
+build = ["cargo", "build", "--release", "--locked"]
+
+[[plugin]]
+id = "chmarax.gitview"
+source = "ChmaraX/herdr-gitview"
+commit = "ec167de276ce591a041a460c39027fcf7e0c73cd"
+build = ["bash", "herdr/install.sh"]
+
+[[plugin]]
+id = "chmarax.herdr-nvim"
+source = "ChmaraX/herdr-nvim"
+commit = "7c6af25a9344cd01c7e20f6ff0305fc7753ade6b"
+build = ["bash", "herdr/install.sh"]
+
+[[plugin]]
+id = "herdr-last"
+source = "lmilojevicc/herdr-last"
+commit = "f2b19df23464cc4662d917d77410fea05480f102"
+build = ["bash", "scripts/install.sh"]
+
+[[plugin]]
+id = "herdr-navigator"
+source = "thanhdat77/herdr-navigator"
+commit = "03b803a00341d58382b6cda70a7cd618af5b8806"
+build = ["cargo", "build", "--release"]
+
+[[plugin]]
+id = "herdr-splits"
+source = "lmilojevicc/herdr-splits.nvim"
+commit = "4556fc0e7d4895fd8c86a1727dd9104c39e6e7d4"
+build = []
+
+[[plugin]]
+id = "herdr-spreader"
+source = "yuk1ty/herdr-spreader"
+commit = "1e2d1b082e6436a280594da15eecf228b17f45b5"
+build = ["cargo", "build", "--release"]
