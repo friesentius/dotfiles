@@ -8,6 +8,24 @@ If you use the old bare checkout, freeze it at `legacy-bare` and follow the [mig
 
 Start with Git, Python 3.11 or later, CA certificates, a POSIX shell, an HTTPS downloader, and `sha256sum`. Install those prerequisites from your distro’s signed repositories. For example, on Ubuntu 24.04 or Debian stable use `sudo apt-get install ca-certificates curl git python3`. On Alpine use `doas apk add ca-certificates curl git python3` or have the administrator install them.
 
+For a fresh machine, this command downloads the bootstrap from the pinned
+commit, checks its SHA-256, and installs the minimal profile:
+
+```sh
+(
+  set -eu
+  bootstrap_revision=f6f50c287668d3e9600c2d7a8ce746407020e814
+  bootstrap_tmp=$(mktemp -d)
+  trap 'rm -rf -- "$bootstrap_tmp"' 0
+  curl --proto '=https' --tlsv1.2 -fsSL \
+    "https://raw.githubusercontent.com/friesentius/dotfiles/$bootstrap_revision/bootstrap.sh" \
+    -o "$bootstrap_tmp/bootstrap.sh"
+  printf '%s  %s\n' '18f82f2f4d7b2f7ea09c7cd0088e5cf486cf988f5e88e96f879480ff29c84dc4' \
+    "$bootstrap_tmp/bootstrap.sh" | sha256sum -c -
+  DOTFILES_REVISION="$bootstrap_revision" sh "$bootstrap_tmp/bootstrap.sh"
+)
+```
+
 From a regular checkout at a reviewed revision, run:
 
 ```sh
