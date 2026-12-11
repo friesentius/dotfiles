@@ -407,7 +407,10 @@ download() {
   local url="$1"
   local dest="$2"
   command -v curl >/dev/null 2>&1 || return 1
-  curl -fL --retry 3 --retry-delay 2 -o "$dest" "$url"
+  if curl -fL --retry 2 --retry-delay 2 --connect-timeout 20 --max-time 300 -o "$dest" "$url"; then
+    return 0
+  fi
+  curl -4 -fL --retry 2 --retry-delay 2 --connect-timeout 20 --max-time 300 -o "$dest" "$url"
 }
 
 find_named() {

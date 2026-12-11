@@ -91,7 +91,12 @@ install_chezmoi() {
   if command -v chezmoi >/dev/null 2>&1; then
     return 0
   fi
-  sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
+  installer=$(mktemp)
+  if ! curl -fsSL --retry 1 --retry-delay 1 --connect-timeout 10 --max-time 25 -o "$installer" https://get.chezmoi.io; then
+    curl -4 -fsSL --retry 1 --retry-delay 1 --connect-timeout 10 --max-time 25 -o "$installer" https://get.chezmoi.io
+  fi
+  sh "$installer" -b "$HOME/.local/bin"
+  rm -f "$installer"
   export PATH="$HOME/.local/bin:$PATH"
   require_cmd chezmoi
 }

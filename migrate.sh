@@ -28,19 +28,33 @@ export PATH
 repo=${DOTFILES_REPO:-friesentius}
 backup=""
 
+fetch_to() {
+  url=$1
+  dest=$2
+  if command -v curl >/dev/null 2>&1; then
+    if curl -fsSL --retry 1 --retry-delay 1 --connect-timeout 10 --max-time 25 -o "$dest" "$url"; then
+      return 0
+    fi
+    curl -4 -fsSL --retry 1 --retry-delay 1 --connect-timeout 10 --max-time 25 -o "$dest" "$url"
+    return
+  fi
+  if command -v wget >/dev/null 2>&1; then
+    wget -q --timeout=30 --tries=3 -O "$dest" "$url"
+    return
+  fi
+  return 1
+}
+
 install_chezmoi() {
   if command -v chezmoi >/dev/null 2>&1; then
     return 0
   fi
   say "Installing chezmoi into ${HOME}/.local/bin"
   mkdir -p "${HOME}/.local/bin"
-  if command -v curl >/dev/null 2>&1; then
-    sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "${HOME}/.local/bin"
-  elif command -v wget >/dev/null 2>&1; then
-    sh -c "$(wget -qO- get.chezmoi.io)" -- -b "${HOME}/.local/bin"
-  else
-    die "curl or wget is required to install chezmoi"
-  fi
+  installer=$(mktemp)
+  fetch_to https://get.chezmoi.io "$installer" || die "could not download the chezmoi installer"
+  sh "$installer" -b "${HOME}/.local/bin" || die "chezmoi install failed"
+  rm -f "$installer"
   command -v chezmoi >/dev/null 2>&1 || die "chezmoi install failed"
 }
 
