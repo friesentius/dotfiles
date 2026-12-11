@@ -1,0 +1,7 @@
+# Save automatically; restore only on demand from the manager.
+auto_save = true
+auto_restore = false
+resume_agents = false
+match_program_basename = true
+allowed_programs = ["ssh", "btop", "lazygit", "lazydocker", "lnav"]
+retention = 10

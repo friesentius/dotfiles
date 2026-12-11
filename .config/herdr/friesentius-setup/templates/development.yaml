@@ -1,0 +1,22 @@
+workspaces:
+  - name: __NAME__
+    root: __ROOT__
+    focus: true
+    tabs:
+      - label: Develop
+        panes:
+          - id: editor
+            command: nvim
+            focus: true
+          - id: shell
+            from: editor
+            split: right
+            ratio: 0.65
+            command: ":"
+          - from: shell
+            split: down
+            ratio: 0.65
+            command: ":"
+      - label: Git
+        panes:
+          - command: lazygit

@@ -7,7 +7,7 @@
 # need sudo. If sudo is missing, system packages are skipped and the
 # fallbacks still run.
 #
-#   setup.sh [--prompt oneline|twoline]
+#   setup.sh [--prompt oneline|twoline] | setup.sh --herdr
 #
 # DOTFILES_PROMPT=oneline|twoline is the same choice for this run.
 # A choice saved in ~/.config/dotfiles/prompt-style is kept when neither is set.
@@ -34,7 +34,7 @@ NVIM_MIN="0.10.0"
 
 usage() {
   cat <<'EOF'
-Usage: setup.sh [--prompt oneline|twoline]
+Usage: setup.sh [--prompt oneline|twoline] | setup.sh --herdr
 
 Installs every tool these dotfiles use on apt, dnf, pacman, zypper, and apk.
 Safe to re-run. A tool that is already installed and new enough is skipped.
@@ -42,6 +42,7 @@ If the distro package is missing or too old, the official upstream release is
 installed into ~/.local/bin without sudo. If sudo itself is missing, system
 packages are skipped and those fallbacks still run.
 
+  --herdr                    Set up Herdr in a running local Herdr session.
   --prompt oneline|twoline   Starship prompt for this machine.
                              Default: oneline, unless a choice was saved earlier.
 EOF
@@ -81,6 +82,15 @@ valid_prompt_style() {
     *) return 1 ;;
   esac
 }
+
+if [[ ${1:-} == --herdr ]]; then
+  [[ $# -eq 1 ]] || die "--herdr runs on its own. Use --help for usage."
+  if [[ $EUID -eq 0 ]]; then
+    die "Run this script as your normal user, not root."
+  fi
+  script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+  exec bash "$script_dir/../herdr/setup.sh"
+fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

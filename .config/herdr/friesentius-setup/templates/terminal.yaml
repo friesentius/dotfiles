@@ -1,0 +1,9 @@
+workspaces:
+  - name: __NAME__
+    root: __ROOT__
+    focus: true
+    tabs:
+      - label: Shell
+        panes:
+          - focus: true
+            command: ":"
