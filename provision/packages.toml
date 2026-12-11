@@ -158,7 +158,7 @@ alpine = "btop"
 [tool.lazygit]
 profile = "workstation"
 arch = "lazygit"
-debian = "lazygit"
+# Ubuntu 24.04 uses the pinned release artifact for lazygit.
 fedora = "lazygit"
 suse = "lazygit"
 alpine = "lazygit"
