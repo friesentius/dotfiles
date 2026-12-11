@@ -73,7 +73,7 @@ def targets():
             for member in archive:
                 name = str(safe_member(member.name))
                 if member.isdir():
-                    entries[name] = ["directory"]
+                    entries[name] = ["directory", member.mode]
                 elif member.issym():
                     entries[name] = ["link", member.linkname]
                 elif member.isfile():
@@ -96,9 +96,12 @@ def preflight(expected, *, replace=False):
             # A dangling existing link is always an adoption conflict.
             raise ValueError(f"Broken symlink: {path}")
         if old is not None and old != target:
-            if old[0] not in ("file", "link") or target[0] == "directory":
+            if old[0] == target[0] == "directory":
+                conflicts.append(f"{path} (directory mode {old[1]:04o}, expected {target[1]:04o})")
+            elif old[0] in ("file", "link") and target[0] in ("file", "link"):
+                conflicts.append(str(path))
+            else:
                 raise ValueError(f"Wrong destination object: {path}")
-            conflicts.append(str(path))
         if old != target:
             prior[name] = old
     if conflicts and not replace:
@@ -169,11 +172,14 @@ def rollback(folder):
         path = HOME / safe_member(name)
         check_parents(path, HOME)
         current = fingerprint(path)
+        # The earliest snapshots recorded only the type of newly created directories.
+        if after[name] == ["directory"] and current and current[0] == "directory":
+            current = ["directory"]
         if current not in (old, after[name]):
             raise ValueError(f"Rollback stopped because {path} changed after migration")
         if current != old:
             source = folder / "files" / name
-            if old is not None and fingerprint(source) != old:
+            if old is not None and old[0] != "directory" and fingerprint(source) != old:
                 raise ValueError(f"Invalid snapshot entry: {source}")
             changed.append(name)
     for name in sorted(changed, key=lambda item: len(Path(item).parts), reverse=True):
@@ -185,6 +191,8 @@ def rollback(folder):
                     target.rmdir()
             else:
                 target.unlink()
+        elif old[0] == "directory":
+            target.chmod(old[1])
         else:
             with tempfile.TemporaryDirectory(prefix=".rollback-", dir=target.parent) as stage:
                 staged = Path(stage) / "restore"

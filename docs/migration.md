@@ -1,6 +1,6 @@
 # Adopt an existing home
 
-The bootstrap compares each selected file, symlink, and parent directory against Chezmoi’s rendered target state. An identical file or relative symlink can be adopted. An edited file, different mode, broken link, wrong object type, or symlinked parent stops unattended application. The bootstrap leaves application state and paths outside the selected source state alone.
+The bootstrap compares each selected file, symlink, and parent directory against Chezmoi’s rendered target state. An identical file or relative symlink can be adopted. An edited file, different file or directory mode, broken link, wrong object type, or symlinked parent stops unattended application. The bootstrap leaves application state and paths outside the selected source state alone.
 
 ## Freeze the old bare checkout
 
@@ -28,7 +28,7 @@ Use `chezmoi diff` to inspect the rendered changes. Options for a conflict:
 
 - Use `chezmoi merge PATH` or merge manually, then review the source and destination. A matching destination can be adopted without rewriting it.
 - Keep ownership local by putting a destination-relative pattern in `localIgnore` under `[data]`. For example, `localIgnore = [".config/herdr/plugins/config/herdr-navigator/config.toml"]` preserves your Navigator settings. Check that the path disappears from `chezmoi managed`.
-- For reviewed replacement, run `./bootstrap.sh adopt-bare --profile developer --config-only --replace` from an interactive terminal. For a home without the bare checkout use `./bootstrap.sh --config-only --replace`. Resolve wrong object types and unsafe parents manually before retrying. Review the diff and prompts.
+- For reviewed replacement, run `./bootstrap.sh adopt-bare --profile developer --config-only --replace` from an interactive terminal. For a home without the bare checkout use `./bootstrap.sh --config-only --replace`. Resolve wrong object types and unsafe parents manually before retrying. Review the diff and prompts. If a directory has a more restrictive mode, review its other contents and keep private data within a directory Chezmoi leaves under local ownership.
 
 A successful adoption takes a private snapshot of affected files and a copy of the bare repository. Snapshot records include absent paths, permissions, and symlink targets. Zsh history, Starship’s saved prompt style, Neovim state, Herdr sessions, and installed plugins live outside the affected paths. Smoke-test a fresh shell, then retire the old `dotfiles` alias in any previously running shell using `unalias dotfiles`. Keep the bare repository for recovery.
 

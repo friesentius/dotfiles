@@ -87,6 +87,7 @@ class Migration(unittest.TestCase):
         self.bootstrap()
         old = self.write(".config/zsh/zshrc", "custom shell settings")
         old.chmod(0o600)
+        old.parent.chmod(0o700)
         pid, fd = pty.fork()
         if pid == 0:
             os.chdir(REPO)
@@ -111,7 +112,7 @@ class Migration(unittest.TestCase):
                 output += data
                 visible = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", output)
                 if not answered and b"diff/yes/no/all/quit" in visible:
-                    os.write(fd, b"yes\r")
+                    os.write(fd, b"all\r")
                     answered = True
             else:
                 self.fail(f"Interactive replacement timed out: {output[-1000:]!r}")
@@ -125,6 +126,7 @@ class Migration(unittest.TestCase):
         self.bootstrap("rollback", snapshot)
         self.assertEqual(old.read_text(), "custom shell settings")
         self.assertEqual(old.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(old.parent.stat().st_mode & 0o777, 0o700)
 
     def test_profile_reduction_stops_managing_without_removing(self):
         self.bootstrap("--profile", "developer")
@@ -142,7 +144,8 @@ class Migration(unittest.TestCase):
         snapshot, = self.state.glob("snapshot-*")
         self.bootstrap("rollback", snapshot)
         for path in ("zsh/zshrc", "starship/oneline.toml", "starship/twoline.toml"):
-            self.write(".config/" + path, (REPO / "home/dot_config" / path).read_text())
+            leaf = self.write(".config/" + path, (REPO / "home/dot_config" / path).read_text())
+            leaf.parent.chmod(0o755)
         self.leaf(".zshrc").symlink_to(".config/zsh/zshrc")
         self.bootstrap()
         self.assertEqual(len(list(self.state.glob("snapshot-*"))), 1)
@@ -154,6 +157,17 @@ class Migration(unittest.TestCase):
         self.leaf(".zshrc").symlink_to("unrelated")
         self.assertIn("Conflicting destination", self.bootstrap(success=False))
         self.assertEqual(os.readlink(self.leaf(".zshrc")), "unrelated")
+
+    def test_directory_mode_conflict_preserves_unrelated_files(self):
+        private = self.leaf(".config/zsh")
+        private.mkdir(parents=True)
+        private.parent.chmod(0o755)
+        private.chmod(0o700)
+        local = self.write(".config/zsh/local.zsh", "# private preferences")
+        self.assertIn("directory mode 0700", self.bootstrap(success=False))
+        self.assertEqual(private.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(local.read_text(), "# private preferences")
+        self.assertFalse(self.leaf(".zshrc").is_symlink())
 
     def test_symlink_parent(self):
         elsewhere = self.leaf("unrelated")

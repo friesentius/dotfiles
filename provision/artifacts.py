@@ -48,7 +48,7 @@ def fingerprint(path):
     if stat.S_ISLNK(mode):
         return ["link", os.readlink(path)]
     if stat.S_ISDIR(mode):
-        return ["directory"]
+        return ["directory", stat.S_IMODE(mode)]
     if not stat.S_ISREG(mode):
         return ["special"]
     if not mode & 0o444:
