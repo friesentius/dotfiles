@@ -6,7 +6,7 @@ If you use the old bare checkout, freeze it at `legacy-bare` and follow the [mig
 
 ## Install
 
-Start with Git, Python 3.11 or later, CA certificates, a POSIX shell, an HTTPS downloader, and `sha256sum`. Install those prerequisites from your distro’s signed repositories. For example, on Ubuntu 24.04 or Debian stable use `sudo apt-get install ca-certificates curl git python3`. On Alpine use `doas apk add ca-certificates curl git python3` or have the administrator install them.
+Start with Git, Python 3.11 or later, CA certificates, a POSIX shell, an HTTPS downloader, and `sha256sum`. Install those prerequisites from your distro’s signed repositories. On Ubuntu 24.04 use `sudo apt-get install ca-certificates curl git python3`. On Arch, including Arch on WSL, use `sudo pacman -Syu --needed ca-certificates curl git python`.
 
 For a fresh machine, this command downloads the bootstrap from the pinned
 commit, checks its SHA-256, and installs the minimal profile.
@@ -58,12 +58,11 @@ Initialize from a reviewed source revision and review the diff before applying. 
 
 | Platform | Setup |
 | --- | --- |
-| Arch, Debian stable, Ubuntu LTS, Fedora, openSUSE Tumbleweed | Native adapters and verified x86-64 or arm64 assets where available. The Arch adapter performs a full upgrade when packages are requested. |
-| Alpine stable | Native musl packages and compatible assets for minimal and server. Developer and workstation report unavailable components such as the pinned Herdr binary. Use config-only for the features you can supply locally. |
-| WSL | Uses the underlying distro’s adapter. Workstation selects win32yank on x86-64 when WSL interop is available. |
-| Other Linux distributions | Installed commands and matching verified assets, subject to the host’s libc and native prerequisites. |
+| Ubuntu 24.04 LTS (x86-64) | Native apt provisioning with verified user-local fallbacks. CI covers minimal, server, developer, and workstation. |
+| Arch Linux (x86-64) | Native pacman provisioning with verified user-local fallbacks. CI exercises minimal and server. The adapter performs a full upgrade when packages are requested. |
+| Arch Linux on WSL2 (x86-64) | Uses the Arch adapter. Workstation selects win32yank when Windows interop is available. |
 
-The workflow exercises the container platforms and architectures listed in [install.yml](.github/workflows/install.yml). Interactive terminal, compositor, clipboard, and WSL checks are tracked separately in the [troubleshooting guide](docs/troubleshooting.md).
+The [Linux CI workflow](.github/workflows/install.yml) runs Ubuntu and Arch containers. Arch on WSL2 is verified separately on a Windows host using disposable Linux homes. See the [WSL and clipboard checks](docs/troubleshooting.md).
 
 ## Editor and Herdr
 

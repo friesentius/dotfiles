@@ -4,10 +4,8 @@ set -eu
 distro=$1
 case "$distro" in
   arch) pacman -Syu --needed --noconfirm ca-certificates git python sudo zsh curl shadow ;;
-  debian|ubuntu) apt-get update && apt-get install -y ca-certificates git python3 sudo zsh curl ;;
-  fedora) dnf install -y ca-certificates git python3 sudo zsh curl shadow-utils ;;
-  suse) zypper --non-interactive install ca-certificates git python3 sudo zsh curl shadow ;;
-  alpine) apk add ca-certificates git python3 sudo zsh curl bash shadow ;;
+  ubuntu) apt-get update && apt-get install -y ca-certificates git python3 sudo zsh curl ;;
+  *) printf "Unsupported CI distro %s\n" "$distro" >&2; exit 2 ;;
 esac
 mkdir -p /tmp/dotfiles-empty-skeleton
 useradd --create-home --skel /tmp/dotfiles-empty-skeleton dotfiles
@@ -51,18 +49,5 @@ case "$distro" in
         )
       fi
     done
-  ' ;;
-  alpine) su - dotfiles -s /bin/sh -c '
-    set -eu
-    unset XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
-    cd /home/dotfiles/src
-    test_home=$(mktemp -d)
-    if HOME=$test_home XDG_CONFIG_HOME=$test_home/.config ./bootstrap.sh --profile workstation --system-packages > "$test_home/result" 2>&1; then
-      cat "$test_home/result"
-      exit 1
-    fi
-    cat "$test_home/result"
-    grep -F "No verified asset for herdr" "$test_home/result"
-    HOME=$test_home XDG_CONFIG_HOME=$test_home/.config ./bootstrap.sh --config-only
   ' ;;
 esac
