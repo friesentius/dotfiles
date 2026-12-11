@@ -14,7 +14,7 @@ commit, checks its SHA-256, and installs the minimal profile.
 ```sh
 (
   set -eu
-  bootstrap_revision=6f81d03f4629203be63355e6ca8f4cd7ef698969
+  bootstrap_revision=a0ad2c02fb0ea005e67510bc7fdbea30573ba45c
   bootstrap_tmp=$(mktemp -d)
   trap 'rm -rf -- "$bootstrap_tmp"' 0
   curl --proto '=https' --tlsv1.2 -fsSL \
