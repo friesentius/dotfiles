@@ -25,11 +25,14 @@ local function is_wsl()
 end
 
 local function has_wayland()
-  return (vim.env.WAYLAND_DISPLAY or '') ~= '' and vim.fn.executable 'wl-copy' == 1 and vim.fn.executable 'wl-paste' == 1
+  return (vim.env.WAYLAND_DISPLAY or '') ~= ''
+    and vim.fn.executable 'wl-copy' == 1
+    and vim.fn.executable 'wl-paste' == 1
 end
 
 local function has_x11()
-  return (vim.env.DISPLAY or '') ~= '' and (vim.fn.executable 'xclip' == 1 or vim.fn.executable 'xsel' == 1)
+  return (vim.env.DISPLAY or '') ~= ''
+    and (vim.fn.executable 'xclip' == 1 or vim.fn.executable 'xsel' == 1)
 end
 
 local function use_osc52()
@@ -66,7 +69,11 @@ if is_wsl() and vim.fn.executable 'win32yank.exe' == 1 then
     },
     cache_enabled = 0,
   }
-elseif is_wsl() and vim.fn.executable 'clip.exe' == 1 and vim.fn.executable 'powershell.exe' == 1 then
+elseif
+  is_wsl()
+  and vim.fn.executable 'clip.exe' == 1
+  and vim.fn.executable 'powershell.exe' == 1
+then
   vim.g.clipboard = {
     name = 'wsl-clip',
     copy = {
