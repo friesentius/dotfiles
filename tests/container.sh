@@ -4,7 +4,11 @@ set -eu
 distro=$1
 case "$distro" in
   arch) pacman -Syu --needed --noconfirm ca-certificates git python sudo zsh curl shadow ;;
-  ubuntu) apt-get update && apt-get install -y ca-certificates git python3 sudo zsh curl ;;
+  ubuntu)
+    apt-get update
+    # The container has a TTY for migration tests. Package setup must never prompt on it.
+    DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y ca-certificates git python3 sudo zsh curl
+    ;;
   *) printf "Unsupported CI distro %s\n" "$distro" >&2; exit 2 ;;
 esac
 mkdir -p /tmp/dotfiles-empty-skeleton
