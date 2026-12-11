@@ -52,7 +52,7 @@ case "$distro" in
     set -eu
     cd /home/dotfiles/src
     test_home=$(mktemp -d)
-    if HOME=$test_home ./bootstrap.sh --profile developer --system-packages > "$test_home/result" 2>&1; then
+    if HOME=$test_home ./bootstrap.sh --profile workstation --system-packages > "$test_home/result" 2>&1; then
       cat "$test_home/result"
       exit 1
     fi

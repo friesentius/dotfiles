@@ -4,6 +4,7 @@ import fcntl
 import io
 import os
 import pty
+import re
 import select as wait_io
 import subprocess
 import struct
@@ -50,6 +51,7 @@ class Migration(unittest.TestCase):
         target = self.leaf(name)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(data)
+        target.chmod(0o644)
         return target
 
     def test_fresh_repeat_rollback(self):
@@ -107,8 +109,9 @@ class Migration(unittest.TestCase):
                 if not data:
                     break
                 output += data
-                if not answered and b"diff/yes/no/all/quit" in output:
-                    os.write(fd, b"yes\n")
+                visible = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", output)
+                if not answered and b"diff/yes/no/all/quit" in visible:
+                    os.write(fd, b"yes\r")
                     answered = True
             else:
                 self.fail(f"Interactive replacement timed out: {output[-1000:]!r}")

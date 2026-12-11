@@ -9,7 +9,7 @@ If you use the old bare checkout, freeze it at `legacy-bare` and follow the [mig
 Start with Git, Python 3.11 or later, CA certificates, a POSIX shell, an HTTPS downloader, and `sha256sum`. Install those prerequisites from your distro’s signed repositories. For example, on Ubuntu 24.04 or Debian stable use `sudo apt-get install ca-certificates curl git python3`. On Alpine use `doas apk add ca-certificates curl git python3` or have the administrator install them.
 
 For a fresh machine, this command downloads the bootstrap from the pinned
-commit, checks its SHA-256, and installs the minimal profile:
+commit, checks its SHA-256, and installs the minimal profile.
 
 ```sh
 (
@@ -26,7 +26,7 @@ commit, checks its SHA-256, and installs the minimal profile:
 )
 ```
 
-From a regular checkout at a reviewed revision, run:
+From a regular checkout at a reviewed revision, choose one of these commands.
 
 ```sh
 ./bootstrap.sh
@@ -36,7 +36,7 @@ From a regular checkout at a reviewed revision, run:
 
 Choose one command for initial setup. The default **minimal** profile is saved locally. Installation previews selected targets and stops on conflicts. If a dependency cannot be provisioned, the summary identifies it and the command exits unsuccessfully before applying config. Run `./bootstrap.sh provision` to provision an existing profile separately.
 
-With Chezmoi already installed, the native config-only workflow is:
+With Chezmoi already installed, use its native config-only workflow.
 
 ```sh
 DOTFILES_BOOTSTRAP_PROFILE=minimal chezmoi init 'https://github.com/friesentius/dotfiles.git'
@@ -67,7 +67,7 @@ The workflow exercises the container platforms and architectures listed in [inst
 
 ## Editor and Herdr
 
-After applying the developer or workstation profile:
+Run the editor sync after applying the developer or workstation profile.
 
 ```sh
 ./bootstrap.sh editor-sync
@@ -75,7 +75,7 @@ After applying the developer or workstation profile:
 
 Neovim 0.11.3 or later is required. This installs the locked Lazy plugins, frozen Treesitter parsers, and pinned Mason tools. Ordinary startup uses what is already installed. On platforms where Mason lacks a compatible clangd release, install the native server. Go debugging uses Delve where a Go toolchain is already available.
 
-Start Herdr and run the following **inside the intended local Herdr session**:
+Start Herdr and run the sync **inside the intended local Herdr session**.
 
 ```sh
 ./bootstrap.sh herdr-sync
