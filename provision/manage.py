@@ -58,6 +58,9 @@ def data_for(profile=None, *, adoption=False):
         raise ValueError(f"Set profile in {CONFIG} to one of {', '.join(PROFILES)}")
     if profile and profile != selected:
         raise ValueError(f"Profile is already {selected}. Review and edit {CONFIG} to change it.")
+    full = selected in ("developer", "workstation")
+    data.setdefault("editor", full)
+    data.setdefault("herdr", full)
     return data
 
 
@@ -195,6 +198,17 @@ def prepare(options):
     return data_for(options.profile, adoption=BARE.exists())
 
 
+def provision_profile(data, system_packages):
+    flags = os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW
+    with os.fdopen(os.open(STATE / "provision.log", flags, 0o600), "a") as log:
+        def report(message):
+            print(message, flush=True)
+            print(message, file=log, flush=True)
+
+        print(f"\n{datetime.datetime.now(datetime.timezone.utc).isoformat()} {data['profile']}", file=log)
+        return provision(HOME, data, system_packages, report=report)
+
+
 def deploy(options):
     if (BARE.exists() or BARE.is_symlink()) and not options.adopt_bare:
         marker = STATE / "bare-adopted"
@@ -207,7 +221,7 @@ def deploy(options):
     bare = inspect_bare(expected) if options.adopt_bare else None
     prior = preflight(expected, replace=options.replace)
     chezmoi("diff" if options.replace else "status")
-    if not options.config_only and not provision(HOME, data, options.system_packages):
+    if not options.config_only and not provision_profile(data, options.system_packages):
         raise ValueError("Profile provisioning is incomplete. Resolve the listed items or rerun --config-only.")
     if preflight(expected, replace=options.replace) != prior:
         raise ValueError("Destination changed during provisioning. Review and retry.")
@@ -253,14 +267,15 @@ def main():
     if HOME.is_symlink() or not HOME.is_dir():
         raise ValueError(f"Expected a real home directory: {HOME}")
     private_directory(STATE)
-    with (STATE / "operation.lock").open("a") as lock:
+    flags = os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW
+    with os.fdopen(os.open(STATE / "operation.lock", flags, 0o600), "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if options.command == "rollback":
             if options.snapshot is None:
                 parser.error("rollback requires a snapshot directory")
             rollback(options.snapshot)
         elif options.command == "provision":
-            if not provision(HOME, prepare(options), options.system_packages):
+            if not provision_profile(prepare(options), options.system_packages):
                 raise ValueError("Profile provisioning is incomplete.")
         elif options.command == "editor-sync":
             editor_sync()

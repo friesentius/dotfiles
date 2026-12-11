@@ -18,6 +18,10 @@ RELEASES = tomllib.loads((ROOT / "releases.toml").read_text())
 ARTIFACTS = RELEASES["artifact"]
 
 
+class UnavailableArtifact(ValueError):
+    """No published and reviewed fallback matches this host."""
+
+
 def platform_key():
     arch = {"amd64": "x86_64", "arm64": "aarch64"}.get(platform.machine(), platform.machine())
     try:
@@ -118,8 +122,7 @@ def unpack(entry, blob, directory):
             if item.name == "." and item.isdir():
                 continue
             relative = safe_member(item.name)
-            suffix = entry.get("suffix")
-            if suffix and not item.isdir() and relative.suffix != suffix:
+            if entry.get("skip_symlinks") and item.issym():
                 continue
             if not item.isfile() and not item.isdir():
                 raise ValueError(f"Unsupported archive object: {item.name}")
@@ -142,7 +145,7 @@ def version(path, flags=("--version",), env=None):
 def install(tool, home, destination=None):
     entry = select(tool, *platform_key())
     if not entry:
-        raise ValueError(f"No verified asset for {tool} on {platform_key()}")
+        raise UnavailableArtifact(f"No verified asset for {tool} on {platform_key()}")
     name = "win32yank.exe" if tool == "win32yank" else tool
     target = destination or home / ".local/bin" / name
     check_parents(target, home)

@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
+import errno
+import fcntl
 import io
 import os
 import pty
 import select as wait_io
 import subprocess
+import struct
 import sys
+import termios
 import time
 import tarfile
 import tempfile
@@ -85,6 +89,7 @@ class Migration(unittest.TestCase):
         if pid == 0:
             os.chdir(REPO)
             os.execve(REPO / "bootstrap.sh", ["bootstrap.sh", "--config-only", "--replace"], self.env)
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 120, 0, 0))
         output = b""
         answered = False
         deadline = time.monotonic() + 30
@@ -96,7 +101,7 @@ class Migration(unittest.TestCase):
                 try:
                     data = os.read(fd, 8192)
                 except OSError as error:
-                    if error.errno != 5:
+                    if error.errno != errno.EIO:
                         raise
                     break
                 if not data:
@@ -106,7 +111,7 @@ class Migration(unittest.TestCase):
                     os.write(fd, b"yes\n")
                     answered = True
             else:
-                self.fail("Interactive replacement timed out")
+                self.fail(f"Interactive replacement timed out: {output[-1000:]!r}")
         finally:
             os.close(fd)
             _, status = os.waitpid(pid, 0)
@@ -117,6 +122,17 @@ class Migration(unittest.TestCase):
         self.bootstrap("rollback", snapshot)
         self.assertEqual(old.read_text(), "custom shell settings")
         self.assertEqual(old.stat().st_mode & 0o777, 0o600)
+
+    def test_profile_reduction_stops_managing_without_removing(self):
+        self.bootstrap("--profile", "developer")
+        config = self.leaf(".config/chezmoi/chezmoi.toml")
+        config.write_text(config.read_text().replace('profile = "developer"', 'profile = "minimal"'))
+        nvim = self.write(".config/nvim/init.lua", "-- local editor config")
+        self.bootstrap()
+        managed = self.command("chezmoi", "managed")
+        self.assertNotIn(".config/nvim", managed)
+        self.assertNotIn(".config/herdr", managed)
+        self.assertEqual(nvim.read_text(), "-- local editor config")
 
     def test_identical_adoption(self):
         self.bootstrap()

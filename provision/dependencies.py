@@ -8,7 +8,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from artifacts import ROOT, install, version
+from artifacts import ROOT, UnavailableArtifact, install, version
 
 PROFILES = ("minimal", "server", "developer", "workstation")
 TOOLS = tomllib.loads((ROOT / "packages.toml").read_text())["tool"]
@@ -82,7 +82,7 @@ def enabled(spec, data):
     return True
 
 
-def provision(home, data, system_packages):
+def provision(home, data, system_packages, report=print):
     selected = {tool: spec for tool, spec in TOOLS.items() if enabled(spec, data)}
     available = {tool: command_for(tool, spec) for tool, spec in selected.items()}
     distro = distribution()
@@ -99,23 +99,26 @@ def provision(home, data, system_packages):
                     subprocess.run([*sudo, "apt-get", "update"], check=True)
                 subprocess.run([*sudo, *NATIVE[distro], *packages], check=True)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
-                print(f"failed native packages: {error}", flush=True)
+                report(f"failed native packages: {error}")
                 failed = True
     elif system_packages:
-        print("unavailable: native package adapter for this distribution", flush=True)
+        report("unavailable: native package adapter for this distribution")
         failed = True
 
     for tool, spec in selected.items():
         recognized = command_for(tool, spec)
         if recognized:
             state = "reused" if available[tool] else "installed"
-            print(f"{state}: {tool} ({recognized})", flush=True)
+            report(f"{state}: {tool} ({recognized})")
             continue
         try:
             installed = install(spec.get("artifact", tool), home)
-            print(f"installed: {tool} ({installed})", flush=True)
+            report(f"installed: {tool} ({installed})")
+        except UnavailableArtifact as error:
+            report(f"unavailable: {tool}: {error}")
+            failed = True
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            print(f"unavailable: {tool}: {error}", flush=True)
+            report(f"failed: {tool}: {error}")
             failed = True
 
     for tool, native in (
@@ -124,13 +127,13 @@ def provision(home, data, system_packages):
     ):
         path = home / ".local/share/zsh" / tool / (tool + ".zsh")
         if path.is_file() or any((Path(base) / path.name).is_file() for base in native):
-            print(f"reused: {tool}", flush=True)
+            report(f"reused: {tool}")
             continue
         try:
             install(tool, home, path)
-            print(f"installed: {tool}", flush=True)
+            report(f"installed: {tool}")
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            print(f"failed: {tool}: {error}", flush=True)
+            report(f"failed: {tool}: {error}")
             failed = True
 
     if "mise" in selected and command_for("mise", selected["mise"]):
@@ -138,7 +141,7 @@ def provision(home, data, system_packages):
             subprocess.run(["mise", "trust", ROOT / "mise.toml"], cwd=ROOT, check=True)
             subprocess.run(["mise", "install", "--locked", "node", "rust"], cwd=ROOT, check=True)
         except (OSError, subprocess.SubprocessError) as error:
-            print(f"failed: locked Mise toolchain: {error}", flush=True)
+            report(f"failed: locked Mise toolchain: {error}")
             failed = True
     return not failed
 

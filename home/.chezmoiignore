@@ -1,8 +1,18 @@
-{{ if not (get . "editor") -}}
+{{ $profile := get . "profile" | default "minimal" -}}
+{{ $full := or (eq $profile "developer") (eq $profile "workstation") -}}
+{{ $editor := $full -}}
+{{ if hasKey . "editor" -}}
+{{ $editor = .editor -}}
+{{ end -}}
+{{ $herdr := $full -}}
+{{ if hasKey . "herdr" -}}
+{{ $herdr = .herdr -}}
+{{ end -}}
+{{ if not $editor -}}
 .config/nvim
 .config/nvim/**
 {{ end -}}
-{{ if not (get . "herdr") -}}
+{{ if not $herdr -}}
 .config/herdr
 .config/herdr/**
 {{ end -}}

@@ -21,9 +21,25 @@ def herdr(*args, capture=False, **kwargs):
     return result.stdout
 
 
-def inventory():
-    response = json.loads(herdr("plugin", "list", "--json", capture=True))
+def inventory(*, env=None):
+    response = json.loads(herdr("plugin", "list", "--json", capture=True, env=env))
     return {plugin["plugin_id"]: plugin for plugin in response["result"]["plugins"]}
+
+
+def saved_inventory():
+    # Herdr installs into its registry. A running session sees changes after a reload.
+    with tempfile.TemporaryDirectory(prefix="herdr-inventory-") as tmp:
+        env = {**os.environ, "HERDR_SOCKET_PATH": str(Path(tmp) / "absent.sock")}
+        env.pop("HERDR_SESSION", None)
+        env.pop("HERDR_CLIENT_SOCKET_PATH", None)
+        return inventory(env=env)
+
+
+def reload_config():
+    result = json.loads(herdr("server", "reload-config", capture=True))["result"]
+    if result["status"] != "applied":
+        raise ValueError(f"Herdr configuration reload failed: {result}")
+    print("Herdr reloaded the configuration.", flush=True)
 
 
 def matches(plugin, pin):
@@ -53,7 +69,7 @@ def sync(home, reconcile):
     if not command_for("herdr", {"exact": "0.9.5"}):
         raise ValueError("Herdr 0.9.5 is required for this plugin set")
     herdr("workspace", "list", capture=True)
-    installed = inventory()
+    installed = saved_inventory()
     pending = []
     blocked = False
     for pin in PINS:
@@ -81,6 +97,9 @@ def sync(home, reconcile):
         raise ValueError("Review local plugins and use --reconcile for revision drift")
     if not pending:
         seed_splits(home)
+        live = inventory()
+        if any(not matches(live.get(pin["id"], {"source": {}}), pin) for pin in PINS):
+            reload_config()
         return
     if not sys.stdin.isatty() or input("Install the listed Herdr pins? [y/N] ").strip().lower() != "y":
         raise ValueError("Herdr plugin installation requires interactive approval")
@@ -111,14 +130,12 @@ def sync(home, reconcile):
         env = {**runtime_env, "PATH": tmp + os.pathsep + runtime_path,
                "PYTHONDONTWRITEBYTECODE": "1"}
         for pin, _ in pending:
-            if inventory().get(pin["id"]) != installed.get(pin["id"]):
+            if saved_inventory().get(pin["id"]) != installed.get(pin["id"]):
                 raise ValueError(f"Inventory changed while reviewing {pin['id']}")
             herdr("plugin", "install", "--yes", "--ref", pin["commit"], pin["source"], env=env)
 
     seed_splits(home)
-    result = json.loads(herdr("server", "reload-config", capture=True))["result"]
-    if result["status"] != "applied":
-        raise ValueError(f"Herdr configuration reload failed: {result}")
+    reload_config()
     actual = inventory()
     for pin, previous in pending:
         plugin_id = pin["id"]

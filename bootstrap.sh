@@ -35,7 +35,7 @@ if path.is_symlink():
         git -C "$stage" config branch.main.remote origin
         git -C "$stage" config branch.main.merge refs/heads/main
         cmp -s "$0" "$stage/bootstrap.sh" || die 'Bootstrap differs from the checked-out revision.'
-        mv -T --no-clobber "$stage" "$repo"
+        mv -nT "$stage" "$repo"
     fi
     [ "$(git -C "$repo" rev-parse HEAD)" = "$revision" ] ||
         die 'Existing Chezmoi checkout has a different revision. Review it before updating.'

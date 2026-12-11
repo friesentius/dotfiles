@@ -47,7 +47,7 @@ jobs:
       - env:
           IMAGE: ${{ matrix.image }}
           DISTRO: ${{ matrix.distro }}
-        run: docker run --rm -v "$PWD:/src:ro" "$IMAGE" sh /src/tests/container.sh "$DISTRO"
+        run: docker run --rm --tty -v "$PWD:/src:ro" "$IMAGE" sh /src/tests/container.sh "$DISTRO"
 
   lua:
     runs-on: ubuntu-24.04
