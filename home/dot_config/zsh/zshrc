@@ -106,6 +106,8 @@ alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
 
+alias dotctl='chezmoi'
+
 
 # ─────────────────────────────────────────────────────────────
 # fzf
@@ -166,23 +168,29 @@ unfunction _dotfiles_init_fzf
 # Prompt
 # ─────────────────────────────────────────────────────────────
 
-# Saved by prompt-style. DOTFILES_PROMPT overrides it for this shell only.
-_dotfiles_prompt_style_file="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/prompt-style"
-_dotfiles_prompt_style="oneline"
-if [[ -n "${DOTFILES_PROMPT:-}" ]]; then
-  _dotfiles_prompt_style="$DOTFILES_PROMPT"
-elif [[ -r "$_dotfiles_prompt_style_file" ]]; then
-  _dotfiles_prompt_style="$(< "$_dotfiles_prompt_style_file")"
-  _dotfiles_prompt_style="${_dotfiles_prompt_style//[$'\t\r\n ']}"
-fi
+# The saved choice lives outside chezmoi, so `prompt-style` is not reverted
+# on apply. DOTFILES_PROMPT overrides the file for this shell until
+# `prompt-style` is run.
+_dotfiles_prompt_style_file() {
+  print -r -- "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/prompt-style"
+}
 
-case "$_dotfiles_prompt_style" in
-  oneline|twoline) ;;
-  *) _dotfiles_prompt_style="oneline" ;;
-esac
-
-export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship/${_dotfiles_prompt_style}.toml"
-unset _dotfiles_prompt_style _dotfiles_prompt_style_file
+_dotfiles_apply_prompt_style() {
+  local style_file style
+  style_file="$(_dotfiles_prompt_style_file)"
+  style="oneline"
+  if [[ -n "${DOTFILES_PROMPT:-}" ]]; then
+    style="$DOTFILES_PROMPT"
+  elif [[ -r "$style_file" ]]; then
+    style="$(<"$style_file")"
+    style="${style//[$'\t\r\n ']}"
+  fi
+  case "$style" in
+    oneline|twoline) ;;
+    *) style="oneline" ;;
+  esac
+  export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship/${style}.toml"
+}
 
 prompt-style() {
   local style="${1:-}"
@@ -195,10 +203,15 @@ prompt-style() {
   esac
 
   local dir="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles"
-  mkdir -p "$dir"
-  printf '%s\n' "$style" > "$dir/prompt-style"
-  export STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship/${style}.toml"
+  mkdir -p -- "$dir" || return 1
+  printf '%s\n' "$style" > "$dir/prompt-style" || return 1
+  # An explicit choice beats a leftover DOTFILES_PROMPT in this shell.
+  unset DOTFILES_PROMPT
+  _dotfiles_apply_prompt_style
+  printf 'Starship prompt style: %s\n' "$style"
 }
+
+_dotfiles_apply_prompt_style
 
 if command -v zoxide >/dev/null 2>&1; then
   eval "$(zoxide init zsh)"
@@ -207,6 +220,12 @@ fi
 if command -v starship >/dev/null 2>&1; then
   eval "$(starship init zsh)"
 fi
+
+# Re-read the saved style before every prompt so `prompt-style` takes effect
+# on the next prompt, and a later chezmoi apply does not have a managed file
+# to put back.
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _dotfiles_apply_prompt_style
 
 _dotfiles_local="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/local.zsh"
 [[ ! -r "$_dotfiles_local" ]] || source "$_dotfiles_local"
