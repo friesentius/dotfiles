@@ -170,7 +170,7 @@ unfunction _dotfiles_init_fzf
 
 # The saved choice lives outside chezmoi, so `prompt-style` is not reverted
 # on apply. DOTFILES_PROMPT overrides the file for this shell until
-# `prompt-style` is run.
+# `prompt-style` is run. With nothing saved, the prompt is two lines.
 _dotfiles_prompt_style_file() {
   print -r -- "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/prompt-style"
 }
@@ -178,7 +178,7 @@ _dotfiles_prompt_style_file() {
 _dotfiles_apply_prompt_style() {
   local style_file style
   style_file="$(_dotfiles_prompt_style_file)"
-  style="oneline"
+  style="twoline"
   if [[ -n "${DOTFILES_PROMPT:-}" ]]; then
     style="$DOTFILES_PROMPT"
   elif [[ -r "$style_file" ]]; then
