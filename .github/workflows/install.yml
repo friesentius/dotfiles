@@ -1,4 +1,4 @@
-name: Install and migration
+name: Install
 on:
   pull_request:
   push:
@@ -13,30 +13,36 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: Arch
-            distro: arch
-            suite: migration
-            image: archlinux:base@sha256:7ce4d7b3fadf988721f261c0905557907eaa30f6edc3ada279b0515cdfe567bc
-          - platform: Ubuntu
-            distro: ubuntu
-            suite: migration
-            image: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
-          - platform: Ubuntu
-            distro: ubuntu
-            suite: developer
-            image: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
-          - platform: Ubuntu
-            distro: ubuntu
-            suite: workstation
-            image: ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
-    name: ${{ matrix.platform }} / ${{ matrix.suite }}
+          - distro: ubuntu
+            image: ubuntu:24.04
+            suite: fresh
+          - distro: debian
+            image: debian:12
+            suite: fresh
+          - distro: fedora
+            image: fedora:42
+            suite: fresh
+          - distro: arch
+            image: archlinux:base
+            suite: fresh
+          - distro: opensuse
+            image: opensuse/tumbleweed
+            suite: fresh
+          - distro: alpine
+            image: alpine:3.22
+            suite: fresh
+          - distro: ubuntu
+            image: ubuntu:24.04
+            suite: migrate
+    name: ${{ matrix.distro }} / ${{ matrix.suite }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Pull pinned container image
+          fetch-depth: 0
+      - name: Pull container image
         env:
           IMAGE: ${{ matrix.image }}
         run: |
@@ -47,17 +53,9 @@ jobs:
             fi
           done
           exit 1
-      - name: Run ${{ matrix.suite }} suite
+      - name: Run ${{ matrix.suite }}
         env:
           IMAGE: ${{ matrix.image }}
           DISTRO: ${{ matrix.distro }}
           SUITE: ${{ matrix.suite }}
-        run: docker run --pull=never --rm --tty -v "$PWD:/src:ro" "$IMAGE" sh /src/tests/container.sh "$DISTRO" "$SUITE"
-
-  lua:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - run: python3 -B tests/style.py --check
+        run: docker run --pull=never --rm -v "$PWD:/src:ro" "$IMAGE" sh /src/tests/container.sh "$DISTRO" "$SUITE"

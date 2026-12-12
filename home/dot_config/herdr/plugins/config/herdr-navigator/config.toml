@@ -106,11 +106,14 @@ herdr_plus_quick_actions = true
 inherit_herdr = true
 
 # Keep roots short; zoxide should handle most frequent directories.
-{{ range .navigatorRoots }}
 [[roots]]
-path = {{ . | toJson }}
+path = "~/workspace"
 max_depth = 3
-{{ end }}
+
+[[roots]]
+path = "~/projects"
+max_depth = 3
+
 # Optional agent aliases. All match fields are optional and matched as text contains.
 # Aliases become extra search terms for matching agent panes.
 #
@@ -139,7 +142,7 @@ local = true
 # label = "Bookmarks"
 # enabled = true
 # collect = "bookmarks list --json"
-# open = "bookmarks open {{ "{{id}}" }}"
+# open = "bookmarks open {{id}}"
 # notify_success = true
 # notify_error = true
 #
