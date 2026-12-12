@@ -16,4 +16,3 @@ workspaces:
           - from: logs
             split: down
             ratio: 0.65
-            command: ":"

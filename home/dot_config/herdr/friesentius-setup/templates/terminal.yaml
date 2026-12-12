@@ -6,4 +6,3 @@ workspaces:
       - label: Shell
         panes:
           - focus: true
-            command: ":"

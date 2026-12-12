@@ -7,7 +7,6 @@ workspaces:
         panes:
           - id: shell
             focus: true
-            command: ":"
           - id: monitor
             from: shell
             split: right
