@@ -493,6 +493,26 @@ ensure_tool() {
   return 1
 }
 
+# xclip and wl-clipboard are optional. Neovim uses OSC 52 when no display
+# clipboard tool is installed, so a headless machine must not fail setup.
+ensure_optional_tool() {
+  local cmd="$1"
+  local pkg="$2"
+  if tool_ok "$cmd" ""; then
+    note_skip "${cmd} $(tool_version "$cmd") already new enough"
+    return 0
+  fi
+  if try_package "$pkg"; then
+    hash -r
+    if tool_ok "$cmd" ""; then
+      note_install "${cmd} $(tool_version "$cmd") from package ${pkg}"
+      return 0
+    fi
+  fi
+  warn "${cmd} was not installed (${pkg}). Headless and SSH sessions use OSC 52 instead."
+  return 0
+}
+
 fd_url() {
   printf 'https://github.com/sharkdp/fd/releases/download/v%s/fd-v%s-%s.tar.gz\n' \
     "$FD_VERSION" "$FD_VERSION" "$(rust_target "$LIBC")"
@@ -987,8 +1007,8 @@ ensure_tool fzf "$FZF_MIN" fzf "$(fzf_url)" || true
 ensure_neovim || true
 ensure_starship || true
 ensure_command zsh zsh || true
-ensure_tool xclip "" xclip "" || true
-ensure_tool wl-copy "" wl-clipboard "" || true
+ensure_optional_tool xclip xclip
+ensure_optional_tool wl-copy wl-clipboard
 
 ensure_plugin zsh-autosuggestions zsh-autosuggestions.zsh \
   https://github.com/zsh-users/zsh-autosuggestions.git zsh-autosuggestions || true
@@ -1027,8 +1047,16 @@ show_run bat bat --version || true
 show_run eza eza --version || true
 show_run zoxide zoxide --version || true
 show_run starship starship --version || true
-show_run xclip xclip -version || true
-show_run wl-copy wl-copy --version || true
+if command -v xclip >/dev/null 2>&1; then
+  show_run xclip xclip -version || true
+else
+  printf '  - xclip not installed (optional)\n'
+fi
+if command -v wl-copy >/dev/null 2>&1; then
+  show_run wl-copy wl-copy --version || true
+else
+  printf '  - wl-copy not installed (optional)\n'
+fi
 show_run node node --version || true
 show_run npm npm --version || true
 if [[ "$INSTALL_HERDR" -eq 1 ]] && herdr_runs; then

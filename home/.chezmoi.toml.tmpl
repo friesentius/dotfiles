@@ -1,11 +1,37 @@
-{{- $promptStyle := "oneline" -}}
+{{- $style := "oneline" -}}
 {{- $installHerdr := true -}}
 {{- if stdinIsATTY -}}
-{{-   $promptStyle = promptChoice "Starship prompt style" (list "oneline" "twoline") "oneline" -}}
-{{-   $installHerdr = promptBool "Install and configure herdr" true -}}
+{{-   $style = "" -}}
+{{-   $styleHint := "Starship prompt: type oneline or twoline, then Enter" -}}
+{{-   range until 30 -}}
+{{-     if not (or (eq $style "oneline") (eq $style "twoline")) -}}
+{{-       $style = lower (trim (promptString $styleHint "oneline")) -}}
+{{-       if not (or (eq $style "oneline") (eq $style "twoline")) -}}
+{{-         $styleHint = "Type the full word oneline or twoline, then Enter" -}}
+{{-         $style = "" -}}
+{{-       end -}}
+{{-     end -}}
+{{-   end -}}
+{{-   if not (or (eq $style "oneline") (eq $style "twoline")) -}}
+{{-     $style = "oneline" -}}
+{{-   end -}}
+{{-   $herdrAnswer := "" -}}
+{{-   $herdrHint := "Install and configure herdr? Type yes or no, then Enter" -}}
+{{-   range until 30 -}}
+{{-     if not (or (eq $herdrAnswer "yes") (eq $herdrAnswer "y") (eq $herdrAnswer "true") (eq $herdrAnswer "no") (eq $herdrAnswer "n") (eq $herdrAnswer "false")) -}}
+{{-       $herdrAnswer = lower (trim (promptString $herdrHint "yes")) -}}
+{{-       if not (or (eq $herdrAnswer "yes") (eq $herdrAnswer "y") (eq $herdrAnswer "true") (eq $herdrAnswer "no") (eq $herdrAnswer "n") (eq $herdrAnswer "false")) -}}
+{{-         $herdrHint = "Type yes or no (true or false also work), then Enter" -}}
+{{-         $herdrAnswer = "" -}}
+{{-       end -}}
+{{-     end -}}
+{{-   end -}}
+{{-   if or (eq $herdrAnswer "no") (eq $herdrAnswer "n") (eq $herdrAnswer "false") -}}
+{{-     $installHerdr = false -}}
+{{-   end -}}
 {{- end -}}
 umask = 0o022
 
 [data]
-    promptStyle = {{ $promptStyle | quote }}
+    promptStyle = {{ $style | quote }}
     herdr = {{ $installHerdr }}

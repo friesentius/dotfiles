@@ -166,6 +166,7 @@ assert_idempotent() {
 }
 
 smoke_zsh() {
+  export TERM="${TERM:-xterm-256color}"
   out=$(zsh -ic 'printf "%s\n" "$STARSHIP_CONFIG"' 2>"$HOME/zsh-smoke.err") || {
     printf 'zsh smoke failed\n' >&2
     cat "$HOME/zsh-smoke.err" >&2 || true
@@ -176,6 +177,17 @@ smoke_zsh() {
     cat "$HOME/zsh-smoke.err" >&2 || true
     fail "STARSHIP_CONFIG was not the oneline theme"
   }
+  alias_out=$(zsh -ic 'alias dotctl' 2>>"$HOME/zsh-smoke.err") || fail "dotctl alias missing"
+  printf '%s\n' "$alias_out" | grep -q "chezmoi" || fail "dotctl is not chezmoi: $alias_out"
+  zsh -ic 'prompt-style twoline' >/dev/null 2>>"$HOME/zsh-smoke.err" || fail "prompt-style twoline failed"
+  grep -qx twoline "${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/prompt-style" || fail "prompt-style did not save twoline"
+  persisted=$(zsh -ic 'printf "%s\n" "$STARSHIP_CONFIG"' 2>>"$HOME/zsh-smoke.err") || fail "new shell failed after prompt-style"
+  printf '%s\n' "$persisted" | grep -q 'starship/twoline.toml' || fail "new shell did not load twoline: $persisted"
+  one=$(STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship/oneline.toml" starship prompt --terminal-width=40)
+  two=$(STARSHIP_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/starship/twoline.toml" starship prompt --terminal-width=40)
+  [ "$one" != "$two" ] || fail "oneline and twoline prompts rendered the same"
+  chezmoi verify || fail "chezmoi verify failed after prompt-style changed the saved choice"
+  zsh -ic 'prompt-style oneline' >/dev/null 2>>"$HOME/zsh-smoke.err" || fail "prompt-style oneline failed"
 }
 
 fresh_suite() {
@@ -233,6 +245,7 @@ migrate_one() {
   fi
   assert_common
   assert_idempotent
+  smoke_zsh
   printf '%s migration ok\n' "$label"
 }
 
