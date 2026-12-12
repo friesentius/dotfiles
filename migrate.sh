@@ -174,4 +174,4 @@ if [ -n "$backup" ]; then
 fi
 say "Open a new shell with: exec zsh"
 say "Later, update with: chezmoi update"
-say "Inside Herdr, install plugins with: ~/.config/herdr/friesentius-setup/setup.sh"
+say "Install Herdr plugins with: ~/.config/herdr/friesentius-setup/setup.sh"

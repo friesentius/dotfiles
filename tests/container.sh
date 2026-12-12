@@ -143,6 +143,14 @@ assert_common() {
   if grep -q 'target/release/herdr-spreader' "$HOME/.config/herdr/friesentius-setup/layout-picker.sh"; then
     fail "layout picker calls the Spreader binary directly"
   fi
+  [ -x "$HOME/.config/herdr/friesentius-setup/setup.sh" ] || fail "herdr plugin setup is not executable"
+  grep -q '1.97.1' "$HOME/.config/herdr/friesentius-setup/setup.sh" || fail "herdr plugin setup does not require Rust 1.97.1"
+  grep -q 'plugin list --json' "$HOME/.config/herdr/friesentius-setup/setup.sh" || fail "herdr plugin setup does not read plugin ids from JSON"
+  if command -v bash >/dev/null 2>&1; then
+    bash "$SRC/tests/herdr-setup.sh" "$HOME/.config/herdr/friesentius-setup/setup.sh"
+  else
+    printf 'skip herdr setup behavior test (bash is not installed)\n'
+  fi
   chezmoi verify || {
     chezmoi status || true
     fail "chezmoi verify failed"

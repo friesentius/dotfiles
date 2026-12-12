@@ -53,13 +53,13 @@ The bootstrap uses apt, dnf, pacman, zypper, or apk when sudo works, and otherwi
 
 Neovim installs plugins on first launch with lazy.nvim and Mason.
 
-Herdr's config is applied with the rest of the dotfiles. From a terminal inside Herdr, install the matching plugins with:
+Herdr's config is applied with the rest of the dotfiles. Install the matching plugins with:
 
 ```sh
 ~/.config/herdr/friesentius-setup/setup.sh
 ```
 
-A few of those plugins build with Cargo. Install Rust if that script asks for it.
+Plugins that build from source need Rust 1.97.1 or newer. The script installs stable Rust with rustup when the compiler is missing or older than that. Herdr does not have to be running. If it is, the script reloads its config.
 
 ## Clipboard
 
