@@ -168,7 +168,7 @@ unfunction _dotfiles_init_fzf
 
 # Saved by prompt-style. DOTFILES_PROMPT overrides it for this shell only.
 _dotfiles_prompt_style_file="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/prompt-style"
-_dotfiles_prompt_style="oneline"
+_dotfiles_prompt_style="twoline"
 if [[ -n "${DOTFILES_PROMPT:-}" ]]; then
   _dotfiles_prompt_style="$DOTFILES_PROMPT"
 elif [[ -r "$_dotfiles_prompt_style_file" ]]; then
