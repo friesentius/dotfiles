@@ -3,12 +3,12 @@
 # ─────────────────────────────────────────────────────────────
 
 HISTFILE="$HOME/.zsh_history"
-HISTSIZE=10000
-SAVEHIST=10000
+HISTSIZE=50000
+SAVEHIST=50000
 
 setopt APPEND_HISTORY
 setopt SHARE_HISTORY
-setopt HIST_IGNORE_DUPS
+setopt EXTENDED_HISTORY
 setopt HIST_IGNORE_ALL_DUPS
 setopt HIST_FIND_NO_DUPS
 setopt HIST_SAVE_NO_DUPS
@@ -50,6 +50,10 @@ zstyle ':completion:*' group-name ''
 
 # Use colors in completion menu
 zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+
+# Cache slow completions (package lists, etc.)
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcache"
 
 # Complete hidden files without explicitly typing the dot
 _comp_options+=(globdots)
@@ -154,11 +158,19 @@ _dotfiles_init_fzf
 # Autosuggestions, then syntax highlighting (highlighting must be last)
 # ─────────────────────────────────────────────────────────────
 
-_dotfiles_source_first \
+# Fall back to completion candidates when history has no match, and skip
+# suggestions on long buffers (pastes), which are slow and redraw-heavy.
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=40
+
+if _dotfiles_source_first \
   /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
   /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
-  "${HOME}/.local/share/zsh/zsh-autosuggestions/zsh-autosuggestions.zsh" \
-  || true
+  "${HOME}/.local/share/zsh/zsh-autosuggestions/zsh-autosuggestions.zsh"
+then
+  # Ctrl+Space accepts the suggestion (terminals send it as NUL, ^@)
+  bindkey '^@' autosuggest-accept
+fi
 
 
 
